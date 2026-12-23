@@ -12,14 +12,16 @@ The primary objective is to maintain a strict separation between:
 - Model training.
 - Model inference.
 - Model API.
-- User-facing applications.
+- The external application boundary.
 - Supporting infrastructure.
 
 The model must be usable independently of its applications.
 
 The Runtime must expose stable public interfaces so that external applications can interact with the model without depending on its internal implementation.
 
-The terminal application is the initial interface. Future graphical and audio interfaces must integrate without requiring changes to the fundamental model architecture.
+An external Agent owns the user experience and consumes Alaitake through its
+Native API, HTTP API, or C++ SDK. User-facing interfaces can evolve independently
+of the fundamental model architecture.
 
 All project implementation must use C++.
 
@@ -35,7 +37,7 @@ Subsystems must expose appropriate interfaces and avoid unnecessary dependencies
 
 ### 2.2 Model Independence
 
-The model must not depend on the CLI, desktop interface, HTTP server, or any particular application.
+The model must not depend on user interfaces, the HTTP server, or any particular application.
 
 ### 2.3 Runtime Independence
 
@@ -235,24 +237,10 @@ Alaitake/
 │   ├── CMakeLists.txt
 │   ├── Native/
 │   ├── HTTP/
-│   ├── Streaming/
 │   ├── Serialization/
-│   ├── Compatibility/
 │   └── Include/
 │
-├── Applications/
-│   ├── CMakeLists.txt
-│   │
-│   ├── CLI/
-│   │   ├── CMakeLists.txt
-│   │   ├── Interface/
-│   │   ├── Rendering/
-│   │   ├── Commands/
-│   │   ├── Configuration/
-│   │   └── History/
-│   │
-│   └── Desktop/
-│       └── (Future)
+├── Applications/ (existing CMake reservations only)
 │
 ├── Audio/
 │   ├── CMakeLists.txt
@@ -275,7 +263,9 @@ Alaitake/
 │   └── Main.cpp
 │
 ├── SDK/
+│   ├── CMakeLists.txt
 │   ├── Cpp/
+│   ├── Include/
 │   └── Examples/
 │
 ├── Tools/
@@ -1080,7 +1070,7 @@ JSON is the initial HTTP API serialization format.
 
 Location: `API/Compatibility/`
 
-Contains optional compatibility adapters for established API conventions.
+Reserved for optional compatibility adapters for established API conventions.
 
 An OpenAI-compatible HTTP interface may be implemented here without replacing the native API.
 
@@ -1096,8 +1086,7 @@ Public headers must not expose unnecessary internal implementation details.
 
 The API must:
 
-- Be independent of the CLI.
-- Be independent of the desktop UI.
+- Be independent of user-facing terminal and desktop interfaces.
 - Be usable without launching Sandbox.
 - Support local runtime access.
 - Support remote access through HTTP.
@@ -1110,84 +1099,24 @@ The API is the official boundary between Alaitake and external software.
 
 ---
 
-# 8. Applications Subsystem
+# 8. External Agent and Application Boundary
 
-Location: `Applications/`
+Alaitake is an independent foundation-model platform. A separate Agent owns
+terminal and desktop interfaces, conversation management and history, commands,
+user configuration, memory and personality, skills and tools, planning,
+orchestration, and external integrations.
 
-## Purpose
+The Agent and other external applications consume the Native API, HTTP API, or
+C++ SDK. Alaitake provides model architecture and training, tokenization,
+loading and inference, generation and supported modalities, Runtime management,
+and the public interfaces. Applications supply conversation messages and
+generation settings through those interfaces as needed.
 
-Contains user-facing applications that communicate with Alaitake through the public API.
-
-Applications must not implement their own copies of the model or inference engine.
-
-## 8.1 CLI
-
-Location: `Applications/CLI/`
-
-The first official user-facing application.
-
-It must provide a polished interactive terminal experience.
-
-### Interface
-
-Responsible for:
-
-- Interactive conversation layout.
-- Input handling.
-- Terminal resizing.
-- Keyboard interactions.
-- Session presentation.
-
-### Rendering
-
-Responsible for:
-
-- Markdown rendering.
-- Syntax highlighting.
-- Formatted responses.
-- Status indicators.
-- Streaming output presentation.
-
-### Commands
-
-Responsible for application commands such as:
-
-- `/help`
-- `/model`
-- `/clear`
-- `/history`
-- `/config`
-- `/exit`
-
-Commands must remain separate from model generation logic.
-
-### Configuration
-
-Responsible for:
-
-- Runtime endpoint.
-- Selected model.
-- Generation settings.
-- User preferences.
-- Terminal configuration.
-
-### History
-
-Responsible for:
-
-- Conversation persistence.
-- Loading previous conversations.
-- Session management.
-
-The CLI must consume Alaitake through the Native API or HTTP API, not through private model implementation classes.
-
-## 8.2 Desktop
-
-Location: `Applications/Desktop/`
-
-Future graphical application.
-
-It must consume the same public API and must not introduce a second inference implementation.
+The existing `Applications/` CMake entries reserve a build location and
+currently contain no user-facing implementation. Alaitake does not implement a
+user-facing CLI, desktop application, Agent loop, application memory, or tool
+orchestration. RuntimeTool, TokenizerTool, DatasetTool, PretrainingTool, and
+Sandbox remain development and integration-testing utilities.
 
 ---
 
@@ -1280,7 +1209,8 @@ Provides a standalone development application for testing the integrated Alaitak
 
 The Sandbox is the primary development and manual verification entry point.
 
-It must allow engineers to test the model and its supporting systems without relying on the CLI or external applications.
+It must allow engineers to test the model and its supporting systems without
+relying on an external Agent or application.
 
 ### SandboxApplication.h
 
@@ -1460,11 +1390,14 @@ Experiments must not silently overwrite previous results.
 The intended dependency direction is:
 
 ```text
-Applications ───────┐
-SDK ────────────────┤
-Sandbox ────────────┤
-                    ▼
-                    API
+External Agents and applications
+          │
+          ├────────► SDK ──────┐
+          │                    │
+          └────────────────────┤
+Sandbox ───────────────────────┤
+                               ▼
+                         Native / HTTP API
                     │
                     ▼
                  Runtime
@@ -1487,7 +1420,7 @@ Subsystems must communicate through deliberate public interfaces.
 
 In particular:
 
-- Applications communicate through API.
+- External Agents and applications communicate through the API or SDK.
 - API communicates through Runtime.
 - Runtime executes Model.
 - Training operates on Model and its parameters. Stage 06 differentiates the
@@ -1515,7 +1448,6 @@ Expected build outputs:
 - Training library.
 - Runtime library.
 - API library and server executable where applicable.
-- CLI executable.
 - Sandbox executable.
 - Automated test executables.
 
@@ -1634,7 +1566,7 @@ The project must be developed incrementally.
 - Quantization groundwork.
 - Resource management.
 
-## Phase 7 — API
+## Phase 7 — API and SDK
 
 - Native API.
 - HTTP API.
@@ -1642,23 +1574,14 @@ The project must be developed incrementally.
 - Serialization.
 - API documentation.
 - API integration tests.
+- C++ SDK and integration examples.
 
-## Phase 8 — CLI
-
-- Terminal interface.
-- Conversation management.
-- Rendering.
-- Commands.
-- Configuration.
-- Runtime integration.
-
-## Phase 9 — Evaluation and Expansion
+## Phase 8 — Evaluation and Expansion
 
 - Benchmarks.
 - Performance improvements.
-- SDK.
 - Cross-platform validation.
-- Future audio and desktop capabilities.
+- Future modality capabilities and public interface extensions.
 
 This order is a development guide, not permission to implement incomplete future systems prematurely.
 
@@ -1700,7 +1623,8 @@ Its Runtime executes the trained model.
 
 Its API exposes the model's capabilities to external software.
 
-Its Applications provide user interfaces.
+External Agents and applications provide the user experience through its public
+interfaces.
 
 Its Sandbox provides an integrated development and testing environment.
 

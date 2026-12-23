@@ -2,7 +2,7 @@
 
 ## Project Identity
 
-Alaitake is an independently developed, general-purpose foundation language model.
+Alaitake is an independently developed foundation-model platform.
 
 The objective is to develop an original model architecture, tokenizer, vocabulary, parameters, training pipeline, inference runtime, and supporting infrastructure.
 
@@ -161,7 +161,7 @@ Training configurations must be reproducible and documented.
 
 ## 7. Runtime and API Rules
 
-The model must not be coupled to the terminal application.
+The model must remain independent of user-facing applications.
 
 The Runtime must be independently usable by other applications.
 
@@ -185,27 +185,22 @@ Keep the API contract stable, documented, and independently testable.
 
 Do not confuse the model API with an Agent implementation. Alaitake is responsible for model intelligence and inference, not application-level planning, autonomous tool execution, or external task orchestration.
 
-## 8. Terminal Application Rules
+## 8. Agent and Application Boundary
 
-The terminal application is the first user-facing interface.
+Alaitake owns model architecture and training, tokenization, model loading and
+inference, generation and supported modalities, Runtime management, the public
+Native C++ and HTTP APIs, and the C++ SDK.
 
-It must be a proper interactive terminal application, not a collection of basic console print statements.
+A separate external Agent owns the user experience. It manages terminal and
+desktop interfaces, conversations and history, commands and user configuration,
+application memory and personality, skills and tools, planning, orchestration,
+and external integrations. It consumes Alaitake through the public API or SDK.
 
-Prioritize:
+Do not implement a user-facing CLI, terminal chat application, Agent loop,
+application memory, or tool orchestration inside Alaitake.
 
-- A clean terminal interface.
-- Conversation history.
-- Streaming responses.
-- Command handling.
-- Model selection.
-- Runtime status.
-- Configuration management.
-- Readable code rendering.
-- Graceful error handling.
-
-The terminal application must consume the Runtime through its public interfaces.
-
-Do not put model inference implementation inside the CLI.
+RuntimeTool, TokenizerTool, DatasetTool, PretrainingTool, and Sandbox remain
+legitimate development and integration-testing utilities.
 
 ## 9. Cross-Platform and Resource Requirements
 
@@ -334,7 +329,8 @@ When an important decision cannot be made safely or correctly without clarificat
 
 Build Alaitake as a coherent, modular, independently developed C++ foundation model.
 
-The Model, Training, Runtime, API, Applications, Audio, Evaluation, and Sandbox must have clear responsibilities.
+The Model, Training, Runtime, API, SDK, Audio, Evaluation, Tools, and Sandbox must
+have clear responsibilities. User-facing Agents and applications remain external.
 
 Every subsystem must communicate through intentional interfaces.
 

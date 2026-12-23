@@ -2,6 +2,11 @@
 
 This document defines the stages required to build Alaitake from an empty repository into an independently developed, general-purpose, multimodal AI system.
 
+Alaitake provides the model platform and its public interfaces. A separate
+Agent consumes the Native API, HTTP API, or C++ SDK and owns the user
+experience, including interfaces, conversation history, configuration, memory,
+personality, skills, tools, planning, and external integrations.
+
 Stages are sequential where dependencies require it. A stage is complete only when its deliverables work, its tests pass, and its exit criteria are satisfied. Creating files or interfaces without functional implementations does not count as completion.
 
 ## Stage 01 — Project Foundation
@@ -184,28 +189,7 @@ Expose Alaitake's capabilities through stable interfaces.
 - API errors are handled consistently.
 - A standalone example application can use the SDK.
 
-## Stage 10 — Command-Line Application
-
-Build the first user-facing Alaitake application.
-
-**Work**
-- Implement the terminal interface and rendering.
-- Implement conversation input and output.
-- Implement streaming generation.
-- Implement commands and configuration management.
-- Implement conversation history.
-- Implement model selection and loading.
-- Implement clear error and loading states.
-- Connect the application exclusively through the public API.
-
-**Completion criteria**
-- Alaitake can be launched through its CLI.
-- Users can hold a multi-turn text conversation.
-- Responses stream into the terminal interface.
-- Configuration and history behave reliably.
-- The CLI works on supported Linux and Termux environments.
-
-## Stage 11 — General-Purpose Language Capability
+## Stage 10 — General-Purpose Language Capability
 
 Develop the first practical general-purpose Alaitake model.
 
@@ -223,9 +207,9 @@ Develop the first practical general-purpose Alaitake model.
 - It follows a defined range of user instructions.
 - Its performance is evaluated against documented benchmarks.
 - Known limitations are recorded rather than hidden.
-- The model can be used as a practical general-purpose language assistant.
+- The model can support practical general-purpose language tasks through the public interfaces.
 
-## Stage 12 — Performance and Reliability
+## Stage 11 — Performance and Reliability
 
 Improve the system's efficiency and operational stability.
 
@@ -245,7 +229,7 @@ Improve the system's efficiency and operational stability.
 - Memory usage is documented.
 - Runtime stability is demonstrated under sustained workloads.
 
-## Stage 13 — Image Understanding and Generation
+## Stage 12 — Image Understanding and Generation
 
 Expand Alaitake beyond text.
 
@@ -263,7 +247,7 @@ Expand Alaitake beyond text.
 - Visual capabilities have separate evaluation results.
 - Image functionality integrates with the existing runtime and API.
 
-## Stage 14 — Audio Understanding and Generation
+## Stage 13 — Audio Understanding and Generation
 
 Introduce speech and audio capabilities.
 
@@ -280,19 +264,18 @@ Introduce speech and audio capabilities.
 - Alaitake can process supported audio inputs.
 - Speech transcription works through the API.
 - Speech generation produces usable audio.
-- Audio capabilities integrate with the application layer.
+- Audio capabilities are available to external applications through the public interfaces.
 
-## Stage 15 — Multimodal Integration
+## Stage 14 — Multimodal Integration
 
 Unify the language, vision, and audio capabilities.
 
 **Work**
 - Define a consistent multimodal request and response format.
 - Integrate text, image, and audio processing.
-- Implement multimodal conversation context.
+- Support multimodal conversation context in public requests and Runtime processing.
 - Implement modality-specific runtime management.
 - Extend the public API and SDK.
-- Extend CLI capabilities to support available modalities.
 - Evaluate interactions involving multiple modalities.
 
 **Completion criteria**
@@ -301,20 +284,19 @@ Unify the language, vision, and audio capabilities.
 - Applications can access these capabilities through the public API.
 - Modality integration is tested independently and together.
 
-## Stage 16 — Desktop Application and Distribution
+## Stage 15 — Packaging, Integration, and Distribution
 
-Build the desktop experience and prepare Alaitake for distribution.
+Prepare Alaitake for distribution and integration with external applications.
 
 **Work**
-- Develop the desktop application using the public API.
-- Implement model and resource management.
-- Implement application settings and conversation management.
+- Extend the API and SDK for model and resource management where needed.
+- Provide integration examples for external applications and Agents.
 - Package the runtime, SDK, and supported model formats.
 - Establish release and compatibility procedures.
 - Document installation and operation.
 
 **Completion criteria**
-- The desktop application operates independently of development tools.
+- External applications can use the packaged API and SDK independently of development tools.
 - Installation and model setup are documented.
 - Supported builds can be reproduced.
 - Release packages pass installation and runtime tests.
@@ -325,7 +307,7 @@ Build the desktop experience and prepare Alaitake for distribution.
 
 1. Complete the current stage's exit criteria before treating the next stage as started.
 2. Do not implement future capabilities prematurely unless they are necessary for the current stage.
-3. Keep training, inference, API, and applications independently testable.
+3. Keep training, inference, API, and SDK independently testable.
 4. All implementation code must remain C++.
 5. Do not use third-party pretrained foundation-model weights as the basis of Alaitake.
 6. External libraries may be evaluated for infrastructure and numerical computing, but their role and licensing must be documented.
@@ -336,8 +318,8 @@ Build the desktop experience and prepare Alaitake for distribution.
 
 ## Project Completion
 
-Alaitake's first major completion milestone is **Stage 11**: an independently initialized, trained, evaluated, general-purpose language model with a working inference runtime, public API, C++ SDK, and CLI.
+Alaitake's first major completion milestone is **Stage 10**: an independently initialized, trained, evaluated, general-purpose language model with a working inference runtime, public API, and C++ SDK.
 
-Stages 13–15 extend that foundation into a multimodal system. Stage 16 prepares the system for practical distribution.
+Stages 12–14 extend that foundation into a multimodal system. Stage 15 prepares the system for practical distribution and external application integration.
 
 The project is considered complete only relative to its declared release scope. Each release must state which capabilities are implemented, tested, supported, and still experimental.
