@@ -32,3 +32,7 @@ target_link_libraries(InstructionTool PRIVATE AlaitakeTraining AlaitakeAPI Alait
 
 add_executable(InstructionCorpusTool InstructionCorpusTool.cpp)
 target_link_libraries(InstructionCorpusTool PRIVATE AlaitakeBuildOptions)
+
+add_executable(TrainingInvestigation TrainingInvestigation.cpp)
+target_include_directories(TrainingInvestigation PRIVATE "${PROJECT_SOURCE_DIR}")
+target_link_libraries(TrainingInvestigation PRIVATE AlaitakeTraining AlaitakeBuildOptions)
