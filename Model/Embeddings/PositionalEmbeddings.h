@@ -23,6 +23,8 @@ public:
         ParameterInitializer& initializer);
 
     Result<Tensor> Apply(const Tensor& tokenEmbeddings) const;
+    Result<Tensor> Apply(const Tensor& tokenEmbeddings,
+                         std::size_t positionOffset) const;
 
     std::size_t ContextLength() const noexcept;
     std::size_t EmbeddingDimension() const noexcept;

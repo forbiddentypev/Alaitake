@@ -150,6 +150,10 @@ Alaitake/
 │   │       ├── TransformerStack.h
 │   │       └── TransformerStack.cpp
 │   │
+│   ├── Inference/
+│   │   ├── KeyValueCache.h
+│   │   └── KeyValueCache.cpp
+│   │
 │   ├── Parameters/
 │   │   ├── Initialization/
 │   │   │   ├── ParameterInitializer.h
@@ -159,9 +163,12 @@ Alaitake/
 │   │   │   ├── Weight.h
 │   │   │   └── Weight.cpp
 │   │   │
-│   │   └── Biases/
-│   │       ├── Bias.h
-│   │       └── Bias.cpp
+│   │   ├── Biases/
+│   │   │   ├── Bias.h
+│   │   │   └── Bias.cpp
+│   │   │
+│   │   ├── ParameterLayout.h
+│   │   └── ParameterLayout.cpp
 │   │
 │   ├── Output/
 │   │   ├── OutputProjection.h
@@ -201,12 +208,28 @@ Alaitake/
 ├── Runtime/
 │   ├── CMakeLists.txt
 │   ├── Core/
+│   │   ├── RuntimeTypes.h
+│   │   └── RuntimeTypes.cpp
 │   ├── ModelLoader/
+│   │   ├── RuntimeModelLoader.h
+│   │   └── RuntimeModelLoader.cpp
 │   ├── Inference/
+│   │   ├── InferenceEngine.h
+│   │   └── InferenceEngine.cpp
 │   ├── Generation/
+│   │   ├── TextGenerator.h
+│   │   ├── TextGenerator.cpp
+│   │   ├── TokenSampler.h
+│   │   └── TokenSampler.cpp
 │   ├── Quantization/
+│   │   ├── Int8WeightQuantization.h
+│   │   └── Int8WeightQuantization.cpp
 │   ├── Memory/
-│   └── Serving/
+│   │   ├── RuntimeMemory.h
+│   │   ├── RuntimeMemory.cpp
+│   │   ├── ProcessMemory.h
+│   │   └── ProcessMemory.cpp
+│   └── Serving/ (reserved for Stage 09 API/service integration)
 │
 ├── API/
 │   ├── CMakeLists.txt
@@ -257,7 +280,10 @@ Alaitake/
 │
 ├── Tools/
 │   ├── CMakeLists.txt
-│   └── TokenizerTool.cpp
+│   ├── TokenizerTool.cpp
+│   ├── DatasetTool.cpp
+│   ├── PretrainingTool.cpp
+│   └── RuntimeTool.cpp
 │
 ├── Tests/
 │   ├── Model/
@@ -732,6 +758,15 @@ errors. `Configuration()`, `ParameterCount()`, `ParameterTensors()`, and
 `MutableParameterTensors()` expose the model configuration and actual owned
 parameters.
 
+`Model/Inference/KeyValueCache` and `AlaitakeModel::ForwardWithCache` provide
+single-sequence incremental decoding. `PositionalEmbeddings::Apply` accepts a
+position offset, and `MultiHeadAttention`, `TransformerBlock`,
+`TransformerStack`, and `AlaitakeModel` expose cached forward paths that use the
+same Transformer math and parameters as full forward. Cached logits match full
+forward on the same prefix. `Model/Parameters/ParameterLayout` exposes the
+canonical parameter shapes used by checkpoint validation and runtime memory
+planning.
+
 This is the primary model abstraction.
 
 ---
@@ -806,9 +841,11 @@ data pipeline and the checkpoint's optimizer configuration.
 
 The initial objective is autoregressive next-token prediction. Stage 07 trains
 Alaitake-0 from random initialization with this pipeline and documents the
-measured results in `Documentation/Training/Alaitake-0.md`. The inference path
+measured results in `Documentation/Training/Alaitake-0.md`. Training evaluation
 restores an independent `AlaitakeModel` through `Checkpoint::RestoreModel` and
-runs `AlaitakeModel::Forward`; the independent Runtime remains Stage 08.
+runs `AlaitakeModel::Forward`; Stage 08 adds the independent `AlaitakeRuntime`
+library and `RuntimeTool` for checkpoint loading, cached greedy/sampled
+generation, context/memory limits, and CPU performance measurement.
 
 ### Optimization
 
@@ -892,66 +929,67 @@ Location: `Runtime/`
 
 Executes trained Alaitake models independently of training and applications.
 
-The Runtime is the primary execution environment for model inference.
+The Runtime is the primary execution environment for model inference. The Stage
+08 implementation is the static library `AlaitakeRuntime`, which links against
+`AlaitakeModel` and `AlaitakeCore` and does not depend on `AlaitakeTraining`.
+Design, usage, validation, and measurements are recorded in
+`Documentation/Runtime/InferenceRuntime.md` and
+`Documentation/Decisions/0007-Inference-Runtime.md`.
 
 ### Core
 
-Contains runtime interfaces, shared types, execution configuration, and common infrastructure.
+`Runtime/Core/RuntimeTypes.{h,cpp}` defines runtime limits (checkpoint bytes,
+planned inference bytes, maximum new tokens), loaded model metadata,
+generation options, stop reasons, generation results, streaming callback, and
+option/limit validation.
 
 ### ModelLoader
 
-Responsible for:
-
-- Loading model configurations.
-- Loading vocabulary data.
-- Loading model parameters.
-- Validating model compatibility.
-- Reporting loading errors.
+`Runtime/ModelLoader/RuntimeModelLoader.{h,cpp}` independently parses and
+validates versioned checkpoints: checksum, header/configuration, canonical
+parameter layouts, finite values, structural AdamW state, and trailing bytes.
+It rejects malformed files and enforces configured limits before constructing
+an independent `AlaitakeModel` and moving restored parameter tensors into it.
+It also loads tokenizer artifacts and validates vocabulary size against the
+model configuration.
 
 ### Inference
 
-Responsible for:
-
-- Executing the model forward pass.
-- Preparing input tensors.
-- Managing inference execution.
-- Returning model outputs.
+`Runtime/Inference/InferenceEngine.{h,cpp}` owns a loaded model, tokenizer,
+limits, and memory plan. It exposes encode/decode, validated full-sequence
+forward, and prompt/token generation. Cached decoding uses
+`Model/Inference/KeyValueCache` and `AlaitakeModel::ForwardWithCache`; the
+Runtime does not duplicate Transformer math.
 
 ### Generation
 
-Responsible for:
-
-- Autoregressive token generation.
-- Sampling strategies.
-- Temperature.
-- Top-k and top-p sampling.
-- Maximum generation length.
-- Stop-token handling.
-- Streaming generated tokens.
-
-Generation logic must remain separate from the Transformer implementation.
+`Runtime/Generation/TokenSampler.{h,cpp}` and `TextGenerator.{h,cpp}` implement
+deterministic greedy decoding (`temperature = 0`) and SplitMix64-sampled
+decoding with temperature, top-k, and top-p filtering. Generation validates
+inputs/options, supports EOS and custom stop token IDs, maximum new tokens,
+context overflow reject/trailing-truncation policies, stop reason reporting, and
+streaming token callbacks. Generation logic remains separate from the
+Transformer implementation.
 
 ### Quantization
 
-Responsible for future quantized model representations and inference support.
-
-Must preserve compatibility with the original model representation.
+`Runtime/Quantization/Int8WeightQuantization.{h,cpp}` provides offline
+symmetric per-row signed-int8 quantization, dequantization, and reconstruction
+error metrics for rank-2 parameter matrices. It is groundwork for investigating
+storage/quality tradeoffs and does not replace the original floating
+representation used by active inference.
 
 ### Memory
 
-Responsible for:
-
-- Runtime memory management.
-- Intermediate tensor allocation.
-- Memory-efficient execution.
-- Resource monitoring.
-- Appropriate memory limits.
+`Runtime/Memory/RuntimeMemory.{h,cpp}` computes exact parameter and key-value
+cache bytes plus a conservative workspace estimate and enforces memory limits.
+`ProcessMemory.{h,cpp}` reports process resident/peak memory where `/proc` is
+available. Cached inference reuses the key-value cache across decoding steps.
 
 ### Serving
 
-Responsible for exposing the Runtime as a service.
-
-It must support local and remote application access through the API subsystem.
+Reserved for future service integration. Stage 08 exposes no network service;
+the API and HTTP layers that consume the Runtime are Stage 09 work.
 
 ---
 
@@ -1508,12 +1546,13 @@ Do not make optional future subsystems mandatory build dependencies.
 The current build configuration:
 
 - Uses C++20 with compiler extensions disabled.
-- Provides the `AlaitakeCore`, `AlaitakeModel`, and `AlaitakeTraining` static
-  libraries and enforces project warnings through the `AlaitakeBuildOptions`
-  interface target.
-- Provides the `Sandbox`, `TokenizerTool`, `DatasetTool`, and
-  `PretrainingTool` executables and automated test executables.
-- Reserves interface targets `AlaitakeRuntime`, `AlaitakeAPI`, `AlaitakeAudio`,
+- Provides the `AlaitakeCore`, `AlaitakeModel`, `AlaitakeTraining`, and
+  `AlaitakeRuntime` static libraries and enforces project warnings through the
+  `AlaitakeBuildOptions` interface target.
+- Provides the `Sandbox`, `TokenizerTool`, `DatasetTool`, `PretrainingTool`,
+  and `RuntimeTool` executables and automated test executables (`CoreTests`,
+  `TrainingTests`, `TokenizationTests`, `ModelTests`, `RuntimeTests`).
+- Reserves interface targets `AlaitakeAPI`, `AlaitakeAudio`,
   `AlaitakeEvaluation`, and `AlaitakeSDK` until their implementations are
   introduced.
 - Provides `ALAITAKE_BUILD_TESTS` (default `ON`) and

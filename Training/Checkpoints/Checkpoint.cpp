@@ -2,6 +2,7 @@
 
 #include "Core/Numerical/TensorShape.h"
 #include "Model/ModelFactory.h"
+#include "Model/Parameters/ParameterLayout.h"
 
 #include <bit>
 #include <cmath>
@@ -22,7 +23,6 @@ namespace {
 
 constexpr std::string_view kCheckpointMagic = "ALAITAKE-CHECKPOINT";
 constexpr std::uint32_t kCheckpointVersion = 1U;
-constexpr std::size_t kBlockParameterTensorCount = 16U;
 constexpr std::size_t kMaximumTensorRank = 8U;
 constexpr std::uint64_t kFnvOffsetBasis = 14695981039346656037ULL;
 constexpr std::uint64_t kFnvPrime = 1099511628211ULL;
@@ -156,43 +156,6 @@ std::uint64_t ComputeFnv1a(const std::vector<std::uint8_t>& bytes,
         hash *= kFnvPrime;
     }
     return hash;
-}
-
-std::vector<std::vector<std::size_t>> ExpectedParameterShapes(
-    const ModelConfig& config) {
-    std::vector<std::vector<std::size_t>> shapes;
-    const std::size_t layerCount = config.transformerLayers;
-    shapes.reserve(6U + layerCount * kBlockParameterTensorCount);
-    const std::size_t embeddingDimension = config.embeddingDimension;
-    const std::size_t feedForwardDimension = config.feedForwardDimension;
-    const std::size_t vocabularySize = config.vocabularySize;
-    const std::size_t contextLength = config.contextLength;
-
-    shapes.push_back({vocabularySize, embeddingDimension});
-    shapes.push_back({contextLength, embeddingDimension});
-    for (std::size_t layer = 0; layer < layerCount; ++layer) {
-        shapes.push_back({embeddingDimension});
-        shapes.push_back({embeddingDimension});
-        shapes.push_back({embeddingDimension, embeddingDimension});
-        shapes.push_back({embeddingDimension});
-        shapes.push_back({embeddingDimension, embeddingDimension});
-        shapes.push_back({embeddingDimension});
-        shapes.push_back({embeddingDimension, embeddingDimension});
-        shapes.push_back({embeddingDimension});
-        shapes.push_back({embeddingDimension, embeddingDimension});
-        shapes.push_back({embeddingDimension});
-        shapes.push_back({embeddingDimension});
-        shapes.push_back({embeddingDimension});
-        shapes.push_back({embeddingDimension, feedForwardDimension});
-        shapes.push_back({feedForwardDimension});
-        shapes.push_back({feedForwardDimension, embeddingDimension});
-        shapes.push_back({embeddingDimension});
-    }
-    shapes.push_back({embeddingDimension});
-    shapes.push_back({embeddingDimension});
-    shapes.push_back({embeddingDimension, vocabularySize});
-    shapes.push_back({vocabularySize});
-    return shapes;
 }
 
 bool AllFloatingElementsFinite(const Tensor& tensor) {

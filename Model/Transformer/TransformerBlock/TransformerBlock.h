@@ -23,6 +23,10 @@ public:
         ParameterInitializer& initializer);
 
     Result<Tensor> Forward(const Tensor& input) const;
+    Result<Tensor> ForwardWithCache(const Tensor& input,
+                                    Tensor& keyCache,
+                                    Tensor& valueCache,
+                                    std::size_t pastLength) const;
 
     std::size_t EmbeddingDimension() const noexcept;
     std::size_t ParameterCount() const noexcept;

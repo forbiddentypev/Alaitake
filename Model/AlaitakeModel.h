@@ -5,6 +5,7 @@
 #include "Core/Result.h"
 #include "Model/Embeddings/PositionalEmbeddings.h"
 #include "Model/Embeddings/TokenEmbeddings.h"
+#include "Model/Inference/KeyValueCache.h"
 #include "Model/ModelConfig.h"
 #include "Model/Output/Logits.h"
 #include "Model/Output/OutputProjection.h"
@@ -30,6 +31,12 @@ public:
     ~AlaitakeModel() = default;
 
     Result<Logits> Forward(const Tensor& tokenIds) const;
+
+    // Incremental decoding for a single sequence. Input tokens are appended
+    // after the cache's current position and cache position advances only on
+    // success. Logits cover the newly appended positions only.
+    Result<Logits> ForwardWithCache(const Tensor& tokenIds,
+                                    KeyValueCache& cache) const;
 
     const ModelConfig& Configuration() const noexcept;
     DataType Type() const noexcept;

@@ -73,6 +73,50 @@ Result<Tensor> TransformerStack::Forward(const Tensor& input) const {
     return Result<Tensor>::Success(std::move(hidden));
 }
 
+Result<Tensor> TransformerStack::ForwardWithCache(
+    const Tensor& input,
+    KeyValueCache& cache) const {
+    if (!IsFloatingDataType(input.Type())) {
+        return Result<Tensor>::Failure(Status::Failure(
+            ErrorCode::NotSupported,
+            "Transformer stack requires a Float32 or Float64 input"));
+    }
+    if (input.Shape().Rank() != 3U) {
+        return Result<Tensor>::Failure(Status::Failure(
+            ErrorCode::InvalidArgument,
+            "Transformer stack input must have shape {batch, sequence, embeddingDimension}"));
+    }
+    if (input.Shape().Dimension(0) != 1U) {
+        return Result<Tensor>::Failure(Status::Failure(
+            ErrorCode::InvalidArgument,
+            "Cached Transformer execution supports a single sequence only"));
+    }
+    if (mLayers.empty()) {
+        return Result<Tensor>::Failure(Status::Failure(
+            ErrorCode::InternalError,
+            "Transformer stack contains no layers"));
+    }
+    if (cache.LayerCount() != mLayers.size()) {
+        return Result<Tensor>::Failure(Status::Failure(
+            ErrorCode::InvalidArgument,
+            "Key/value cache layer count does not match the Transformer stack"));
+    }
+
+    const std::size_t pastLength = cache.Position();
+    Tensor hidden = input;
+    for (std::size_t layerIndex = 0; layerIndex < mLayers.size();
+         ++layerIndex) {
+        Result<Tensor> output = mLayers[layerIndex].ForwardWithCache(
+            hidden, cache.KeyStorage(layerIndex),
+            cache.ValueStorage(layerIndex), pastLength);
+        if (!output) {
+            return Result<Tensor>::Failure(output.Error());
+        }
+        hidden = std::move(output).Value();
+    }
+    return Result<Tensor>::Success(std::move(hidden));
+}
+
 std::size_t TransformerStack::LayerCount() const noexcept {
     return mLayers.size();
 }

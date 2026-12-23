@@ -5,7 +5,7 @@ implemented in C++.
 
 ## Status
 
-**Stage 07 — First Trained Model: Alaitake-0.**
+**Stage 08 — Inference Runtime.**
 
 The repository currently provides a buildable C++20/CMake baseline with:
 
@@ -31,6 +31,16 @@ The repository currently provides a buildable C++20/CMake baseline with:
   splitting and windowing, deterministic shuffled batching, cross-entropy loss
   over the actual model parameters, metrics logging, versioned checksummed
   checkpoints, exact training resumption, and checkpoint-to-model restoration.
+- An independent inference Runtime (`AlaitakeRuntime`): loads trained
+  checkpoints and tokenizers without `AlaitakeTraining`, executes the
+  Transformer with a reusable key-value cache for incremental decoding, and
+  provides configurable greedy/sampled generation (temperature, top-k, top-p,
+  deterministic seed, stop tokens/EOS, context overflow policies, streaming
+  token callback). It enforces checkpoint and planned-memory limits, reports
+  planned memory and process RSS where available, includes offline int8 weight
+  quantization analysis, and ships the native `RuntimeTool` inspect/generate/
+  benchmark/quantize-study utility. See
+  `Documentation/Runtime/InferenceRuntime.md`.
 - A first trained proof-of-concept model, **Alaitake-0**: an 84,544-parameter
   decoder-only Transformer initialized from random parameters and trained on a
   deterministic, self-authored CC0-1.0 synthetic corpus. Validation loss fell
@@ -42,8 +52,9 @@ The repository currently provides a buildable C++20/CMake baseline with:
 - A diagnostic `Sandbox` executable.
 - Automated tests registered with CTest.
 
-Runtime, API, CLI, SDK, Audio, and Evaluation subsystems are not implemented yet.
-See `Documentation/Development/Stages.md` for the roadmap.
+The public API/SDK/HTTP serving layers, terminal CLI, Audio, and Evaluation
+subsystems are not implemented yet. See
+`Documentation/Development/Stages.md` for the roadmap.
 
 Alaitake-0 is an architectural proof of concept, not a general-purpose
 assistant.
@@ -71,8 +82,11 @@ dependency policy.
 - `Documentation/Decisions/0004-Model-Architecture.md` — core model architecture decision
 - `Documentation/Decisions/0005-Training-Pipeline.md` — training pipeline decision
 - `Documentation/Decisions/0006-First-Trained-Model.md` — first trained model decision
+- `Documentation/Decisions/0007-Inference-Runtime.md` — inference runtime and KV-cache decision
 - `Documentation/Training/Alaitake-0.md` — Alaitake-0 dataset, training results, and limitations
+- `Documentation/Runtime/InferenceRuntime.md` — Runtime loading, generation, memory, quantization study, and validation
 - `Experiments/Reports/Alaitake-0.md` — Alaitake-0 experiment report
+- `Experiments/Reports/InferenceRuntime.md` — Runtime measurement and quantization study report
 - `AGENTS.md` — development instructions
 
 ## License

@@ -45,8 +45,9 @@ cmake --build build -j
 - Libraries: `build/lib/`
 
 The Sandbox executable is produced at `build/bin/Sandbox`. Native development
-tools are produced in the same directory: `TokenizerTool`, `DatasetTool`, and
-`PretrainingTool`.
+tools are produced in the same directory: `TokenizerTool`, `DatasetTool`,
+`PretrainingTool`, and `RuntimeTool`. The `AlaitakeRuntime` static library is
+produced in `build/lib/`.
 
 ## Running Sandbox
 
@@ -62,8 +63,9 @@ ctest --test-dir build --output-on-failure
 
 Tests can also be run directly, for example `./build/bin/AlaitakeCoreTests`,
 `./build/bin/AlaitakeTrainingTests`,
-`./build/bin/AlaitakeTokenizationTests`, or
-`./build/bin/AlaitakeModelTests`.
+`./build/bin/AlaitakeTokenizationTests`,
+`./build/bin/AlaitakeModelTests`, or
+`./build/bin/AlaitakeRuntimeTests`.
 
 ## Platform Support
 
@@ -188,6 +190,28 @@ The initial decoder-only Transformer is implemented in `Model/` as part of
 The model forward pass is CPU-only and uses `Float32` or `Float64` tensors.
 Design details are recorded in
 `Documentation/Decisions/0004-Model-Architecture.md`.
+
+## Inference Runtime
+
+The Stage 08 `AlaitakeRuntime` static library loads checkpoints and tokenizers
+independently of `AlaitakeTraining`, executes cached autoregressive generation
+with greedy/temperature/top-k/top-p decoding and stop/context policies, and
+enforces memory and checkpoint limits. `RuntimeTool` is the native validation
+and measurement utility:
+
+```bash
+./build/bin/RuntimeTool --help
+./build/bin/RuntimeTool inspect --checkpoint model.ckpt --tokenizer tokenizer.ala
+./build/bin/RuntimeTool generate --checkpoint model.ckpt --tokenizer tokenizer.ala \
+  --prompt "Alaitake is " --max-new-tokens 24 --temperature 0
+./build/bin/RuntimeTool benchmark --checkpoint model.ckpt --tokenizer tokenizer.ala \
+  --prompt "One morning, " --max-new-tokens 32 --runs 5
+./build/bin/RuntimeTool quantize-study --checkpoint model.ckpt \
+  --tokenizer tokenizer.ala --prompt "One morning, " --max-new-tokens 32
+```
+
+See `Documentation/Runtime/InferenceRuntime.md` for loading, generation,
+memory/performance, quantization investigation, and validation details.
 
 ## Dependency Policy
 

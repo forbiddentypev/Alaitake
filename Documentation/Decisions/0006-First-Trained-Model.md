@@ -77,5 +77,6 @@ checkpoints must remain outside Git.
   partial memorization and limited generalization. The validation split is the
   tail of the same token stream, not held-out natural text.
 - Stage 07 uses `Checkpoint::RestoreModel` plus `AlaitakeModel::Forward` as its
-  inference path. The independent Runtime, model loader, generation policy
-  management, and public API remain Stage 08/09 work.
+  inference path. Stage 08 subsequently adds the independent Runtime, model
+  loader, and generation policy management; the public API remains Stage 09
+  work.

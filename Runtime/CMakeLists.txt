@@ -1,4 +1,24 @@
-# Reserved as an interface target until the Runtime subsystem is implemented.
-add_library(AlaitakeRuntime INTERFACE)
-target_include_directories(AlaitakeRuntime INTERFACE "${PROJECT_SOURCE_DIR}")
-target_link_libraries(AlaitakeRuntime INTERFACE AlaitakeModel)
+add_library(AlaitakeRuntime STATIC
+  Core/RuntimeTypes.cpp
+  Core/RuntimeTypes.h
+  Generation/TextGenerator.cpp
+  Generation/TextGenerator.h
+  Generation/TokenSampler.cpp
+  Generation/TokenSampler.h
+  Inference/InferenceEngine.cpp
+  Inference/InferenceEngine.h
+  Memory/ProcessMemory.cpp
+  Memory/ProcessMemory.h
+  Memory/RuntimeMemory.cpp
+  Memory/RuntimeMemory.h
+  ModelLoader/RuntimeModelLoader.cpp
+  ModelLoader/RuntimeModelLoader.h
+  Quantization/Int8WeightQuantization.cpp
+  Quantization/Int8WeightQuantization.h
+)
+
+target_include_directories(AlaitakeRuntime PUBLIC "${PROJECT_SOURCE_DIR}")
+target_link_libraries(AlaitakeRuntime
+  PUBLIC AlaitakeModel
+  PRIVATE AlaitakeBuildOptions
+)

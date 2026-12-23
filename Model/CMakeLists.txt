@@ -9,6 +9,8 @@ add_library(AlaitakeModel STATIC
   Embeddings/PositionalEmbeddings.h
   Embeddings/TokenEmbeddings.cpp
   Embeddings/TokenEmbeddings.h
+  Inference/KeyValueCache.cpp
+  Inference/KeyValueCache.h
   Output/Logits.cpp
   Output/Logits.h
   Output/OutputProjection.cpp
@@ -19,6 +21,8 @@ add_library(AlaitakeModel STATIC
   Parameters/Biases/Bias.h
   Parameters/Initialization/ParameterInitializer.cpp
   Parameters/Initialization/ParameterInitializer.h
+  Parameters/ParameterLayout.cpp
+  Parameters/ParameterLayout.h
   Parameters/Weights/Weight.cpp
   Parameters/Weights/Weight.h
   Transformer/Attention/MultiHeadAttention.cpp

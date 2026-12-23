@@ -15,7 +15,8 @@ Result<Tensor> AddPositions(const Tensor& tokenEmbeddings,
                             const Tensor& positionTable,
                             std::size_t batchSize,
                             std::size_t sequenceLength,
-                            std::size_t embeddingDimension) {
+                            std::size_t embeddingDimension,
+                            std::size_t positionOffset) {
     Result<Tensor> outputResult =
         Tensor::Zeros(tokenEmbeddings.Type(), tokenEmbeddings.Shape());
     if (!outputResult) {
@@ -30,12 +31,14 @@ Result<Tensor> AddPositions(const Tensor& tokenEmbeddings,
         for (std::size_t position = 0; position < sequenceLength; ++position) {
             const std::size_t tokenOffset =
                 (batch * sequenceLength + position) * embeddingDimension;
-            const std::size_t positionOffset = position * embeddingDimension;
+            const std::size_t absolutePosition = positionOffset + position;
+            const std::size_t positionOffsetInTable =
+                absolutePosition * embeddingDimension;
             for (std::size_t dimension = 0; dimension < embeddingDimension;
                  ++dimension) {
                 outputData[tokenOffset + dimension] =
                     inputData[tokenOffset + dimension] +
-                    positionData[positionOffset + dimension];
+                    positionData[positionOffsetInTable + dimension];
             }
         }
     }
@@ -78,6 +81,12 @@ Result<PositionalEmbeddings> PositionalEmbeddings::Create(
 
 Result<Tensor> PositionalEmbeddings::Apply(
     const Tensor& tokenEmbeddings) const {
+    return Apply(tokenEmbeddings, 0U);
+}
+
+Result<Tensor> PositionalEmbeddings::Apply(
+    const Tensor& tokenEmbeddings,
+    std::size_t positionOffset) const {
     if (!IsFloatingDataType(tokenEmbeddings.Type())) {
         return Result<Tensor>::Failure(Status::Failure(
             ErrorCode::NotSupported,
@@ -108,7 +117,8 @@ Result<Tensor> PositionalEmbeddings::Apply(
             ErrorCode::InvalidArgument,
             "Token embedding dimension does not match the positional table"));
     }
-    if (sequenceLength > mContextLength) {
+    if (sequenceLength > mContextLength ||
+        positionOffset > mContextLength - sequenceLength) {
         return Result<Tensor>::Failure(Status::Failure(
             ErrorCode::InvalidArgument,
             "Sequence length exceeds the configured context length"));
@@ -116,10 +126,12 @@ Result<Tensor> PositionalEmbeddings::Apply(
 
     if (mTable.Type() == DataType::Float32) {
         return AddPositions<float>(tokenEmbeddings, mTable.Values(), batchSize,
-                                   sequenceLength, embeddingDimension);
+                                   sequenceLength, embeddingDimension,
+                                   positionOffset);
     }
     return AddPositions<double>(tokenEmbeddings, mTable.Values(), batchSize,
-                                sequenceLength, embeddingDimension);
+                                sequenceLength, embeddingDimension,
+                                positionOffset);
 }
 
 std::size_t PositionalEmbeddings::ContextLength() const noexcept {

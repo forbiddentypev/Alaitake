@@ -2,6 +2,7 @@
 
 #include "Core/Numerical/Tensor.h"
 #include "Core/Result.h"
+#include "Model/Inference/KeyValueCache.h"
 #include "Model/ModelConfig.h"
 #include "Model/Parameters/Initialization/ParameterInitializer.h"
 #include "Model/Transformer/TransformerBlock/TransformerBlock.h"
@@ -19,6 +20,8 @@ public:
         ParameterInitializer& initializer);
 
     Result<Tensor> Forward(const Tensor& input) const;
+    Result<Tensor> ForwardWithCache(const Tensor& input,
+                                    KeyValueCache& cache) const;
 
     std::size_t LayerCount() const noexcept;
     std::size_t ParameterCount() const noexcept;

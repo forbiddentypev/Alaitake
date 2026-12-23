@@ -27,6 +27,14 @@ public:
 
     Result<Tensor> Forward(const Tensor& input) const;
 
+    // Incremental path for a single-sequence chunk appended after pastLength
+    // cached positions. Key and value caches have shape
+    // {capacity, embeddingDimension}; input has shape {1, sequence, embedding}.
+    Result<Tensor> ForwardWithCache(const Tensor& input,
+                                    Tensor& keyCache,
+                                    Tensor& valueCache,
+                                    std::size_t pastLength) const;
+
     std::size_t EmbeddingDimension() const noexcept;
     std::size_t HeadCount() const noexcept;
     DataType Type() const noexcept;

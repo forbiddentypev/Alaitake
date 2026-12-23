@@ -253,8 +253,10 @@ trained on a small templated corpus.
   requires explicit boundary handling in a future revision.
 - **Inference path scope:** Stage 07 restores an `AlaitakeModel` from a
   checkpoint through `Checkpoint::RestoreModel` and runs `AlaitakeModel::Forward`
-  directly. The independent Runtime with model loading, generation policies,
-  and memory management is Stage 08 and is not implemented yet.
+  directly. Stage 08 now provides the independent `AlaitakeRuntime` library
+  with checkpoint loading, cached generation policies, and memory management;
+  see `Documentation/Runtime/InferenceRuntime.md`. Alaitake-0's quality
+  limitations remain unchanged by the runtime.
 
 ## Artifacts
 

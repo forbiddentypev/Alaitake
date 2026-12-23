@@ -43,3 +43,14 @@ target_include_directories(AlaitakeModelTests PRIVATE "${PROJECT_SOURCE_DIR}")
 target_link_libraries(AlaitakeModelTests PRIVATE AlaitakeModel AlaitakeBuildOptions)
 
 add_test(NAME ModelTests COMMAND AlaitakeModelTests)
+
+add_executable(AlaitakeRuntimeTests
+  Runtime/RuntimeTests.cpp
+  TestHarness.cpp
+  TestHarness.h
+)
+
+target_include_directories(AlaitakeRuntimeTests PRIVATE "${PROJECT_SOURCE_DIR}")
+target_link_libraries(AlaitakeRuntimeTests PRIVATE AlaitakeRuntime AlaitakeBuildOptions)
+
+add_test(NAME RuntimeTests COMMAND AlaitakeRuntimeTests)

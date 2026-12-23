@@ -22,8 +22,8 @@ int SandboxApplication::Run() {
         return 1;
     }
 
-    mLogger.Info("Model architecture, training pipeline, checkpoints, and Alaitake-0 tools: ready");
-    mLogger.Info("Remaining Runtime, API, CLI, and SDK subsystems are not implemented yet.");
+    mLogger.Info("Model, training pipeline, checkpoints, Runtime, and native tools: ready");
+    mLogger.Info("Remaining API, CLI, and SDK subsystems are not implemented yet.");
     return 0;
 }
 

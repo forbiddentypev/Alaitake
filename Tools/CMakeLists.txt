@@ -18,3 +18,10 @@ add_executable(PretrainingTool
 
 target_include_directories(PretrainingTool PRIVATE "${PROJECT_SOURCE_DIR}")
 target_link_libraries(PretrainingTool PRIVATE AlaitakeTraining AlaitakeModel AlaitakeCore AlaitakeBuildOptions)
+
+add_executable(RuntimeTool
+  RuntimeTool.cpp
+)
+
+target_include_directories(RuntimeTool PRIVATE "${PROJECT_SOURCE_DIR}")
+target_link_libraries(RuntimeTool PRIVATE AlaitakeRuntime AlaitakeBuildOptions)

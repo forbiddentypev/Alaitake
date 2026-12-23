@@ -113,6 +113,43 @@ Result<Tensor> TransformerBlock::Forward(const Tensor& input) const {
                                     feedForwardOutput.Value());
 }
 
+Result<Tensor> TransformerBlock::ForwardWithCache(
+    const Tensor& input,
+    Tensor& keyCache,
+    Tensor& valueCache,
+    std::size_t pastLength) const {
+    Result<Tensor> normalizedAttentionInput =
+        mAttentionNormalization.Forward(input);
+    if (!normalizedAttentionInput) {
+        return Result<Tensor>::Failure(normalizedAttentionInput.Error());
+    }
+
+    Result<Tensor> attentionOutput = mAttention.ForwardWithCache(
+        normalizedAttentionInput.Value(), keyCache, valueCache, pastLength);
+    if (!attentionOutput) {
+        return Result<Tensor>::Failure(attentionOutput.Error());
+    }
+    Result<Tensor> attentionResidual =
+        ResidualConnection::Apply(input, attentionOutput.Value());
+    if (!attentionResidual) {
+        return Result<Tensor>::Failure(attentionResidual.Error());
+    }
+
+    Result<Tensor> normalizedFeedForwardInput =
+        mFeedForwardNormalization.Forward(attentionResidual.Value());
+    if (!normalizedFeedForwardInput) {
+        return Result<Tensor>::Failure(
+            normalizedFeedForwardInput.Error());
+    }
+    Result<Tensor> feedForwardOutput =
+        mFeedForward.Forward(normalizedFeedForwardInput.Value());
+    if (!feedForwardOutput) {
+        return Result<Tensor>::Failure(feedForwardOutput.Error());
+    }
+    return ResidualConnection::Apply(attentionResidual.Value(),
+                                     feedForwardOutput.Value());
+}
+
 std::size_t TransformerBlock::EmbeddingDimension() const noexcept {
     return mAttention.EmbeddingDimension();
 }

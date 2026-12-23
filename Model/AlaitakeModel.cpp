@@ -80,6 +80,72 @@ Result<Logits> AlaitakeModel::Forward(const Tensor& tokenIds) const {
     return mOutputProjection.Forward(normalizedHiddenStates.Value());
 }
 
+Result<Logits> AlaitakeModel::ForwardWithCache(
+    const Tensor& tokenIds,
+    KeyValueCache& cache) const {
+    if (!tokenIds.IsTyped<std::int32_t>() &&
+        !tokenIds.IsTyped<std::int64_t>()) {
+        return Result<Logits>::Failure(Status::Failure(
+            ErrorCode::NotSupported,
+            "Model token IDs must be an Int32 or Int64 tensor"));
+    }
+    if (tokenIds.Shape().Rank() != 2U) {
+        return Result<Logits>::Failure(Status::Failure(
+            ErrorCode::InvalidArgument,
+            "Model token IDs must have shape {batch, sequence}"));
+    }
+    if (tokenIds.Shape().Dimension(0) != 1U) {
+        return Result<Logits>::Failure(Status::Failure(
+            ErrorCode::InvalidArgument,
+            "Cached model execution supports a single sequence only"));
+    }
+    const std::size_t sequenceLength = tokenIds.Shape().Dimension(1);
+    if (sequenceLength == 0U) {
+        return Result<Logits>::Failure(Status::Failure(
+            ErrorCode::InvalidArgument,
+            "Model token sequences must not be empty"));
+    }
+    const Status cacheStatus = cache.ValidateFor(mConfig);
+    if (!cacheStatus) {
+        return Result<Logits>::Failure(cacheStatus);
+    }
+    if (sequenceLength > cache.Remaining()) {
+        return Result<Logits>::Failure(Status::Failure(
+            ErrorCode::InvalidArgument,
+            "Model input exceeds the remaining key/value cache capacity"));
+    }
+
+    Result<Tensor> tokenEmbeddings =
+        mTokenEmbeddings.Forward(tokenIds);
+    if (!tokenEmbeddings) {
+        return Result<Logits>::Failure(tokenEmbeddings.Error());
+    }
+    Result<Tensor> positionedEmbeddings =
+        mPositionalEmbeddings.Apply(tokenEmbeddings.Value(),
+                                    cache.Position());
+    if (!positionedEmbeddings) {
+        return Result<Logits>::Failure(positionedEmbeddings.Error());
+    }
+    Result<Tensor> hiddenStates =
+        mTransformerStack.ForwardWithCache(positionedEmbeddings.Value(),
+                                           cache);
+    if (!hiddenStates) {
+        return Result<Logits>::Failure(hiddenStates.Error());
+    }
+    Result<Tensor> normalizedHiddenStates =
+        mFinalNormalization.Forward(hiddenStates.Value());
+    if (!normalizedHiddenStates) {
+        return Result<Logits>::Failure(normalizedHiddenStates.Error());
+    }
+    Result<Logits> logits =
+        mOutputProjection.Forward(normalizedHiddenStates.Value());
+    if (!logits) {
+        return Result<Logits>::Failure(logits.Error());
+    }
+    cache.Advance(sequenceLength);
+    return logits;
+}
+
 const ModelConfig& AlaitakeModel::Configuration() const noexcept {
     return mConfig;
 }
