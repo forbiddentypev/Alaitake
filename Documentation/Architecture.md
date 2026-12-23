@@ -316,8 +316,13 @@ This subsystem defines how text is represented, how information flows through th
 
 It must not contain application-specific functionality, HTTP handling, terminal rendering, or training orchestration.
 
-At Stage 04, `AlaitakeModel` is a static library compiling the Tokenization
-translation units. The remaining Model components described below are future work.
+The Stage 05 implementation completes the forward model architecture inside the
+`AlaitakeModel` static library. Positional embeddings remain a separate
+component so future positional strategies can replace learned absolute
+embeddings without rewriting the Transformer. The initial architecture is a
+decoder-only, pre-normalization Transformer with causal multi-head
+self-attention and untied output projection weights. Design details are recorded
+in `Documentation/Decisions/0004-Model-Architecture.md`.
 
 ## 4.1 Tokenization
 
@@ -415,6 +420,11 @@ Responsibilities:
 - Map token IDs into embedding vectors.
 - Provide embedding lookup functionality.
 
+`TokenEmbeddings` owns a `{vocabularySize, embeddingDimension}` weight table
+and maps Int32 or Int64 token IDs of shape `{batch, sequence}` to embeddings of
+shape `{batch, sequence, embeddingDimension}`. Token IDs outside the
+vocabulary range return an explicit error.
+
 ### PositionalEmbeddings
 
 Files:
@@ -428,6 +438,12 @@ Responsibilities:
 - Support the selected positional encoding strategy.
 
 The architecture must allow the positional representation strategy to evolve without rewriting the entire Transformer.
+
+`PositionalEmbeddings` owns a learned absolute positional table of shape
+`{contextLength, embeddingDimension}` and adds the entries for positions
+`0..sequenceLength-1` to token embeddings. Sequences longer than the configured
+context length and mismatched types or dimensions are rejected.
+`PositionalEncodingType` currently supports `LearnedAbsolute`.
 
 ## 4.3 Transformer
 
@@ -449,6 +465,13 @@ Responsibilities:
 - Produce contextualized representations.
 - Support configurable attention dimensions and heads.
 
+`SelfAttention` computes scaled dot-product attention with causal masking: a query
+at position `i` attends only to key and value positions `0..i`. Attention weights
+use a max-subtracted exponential softmax for numerical stability.
+`MultiHeadAttention` owns query, key, value, and output projection weights and
+biases, splits the embedding dimension across heads, invokes `SelfAttention`, and
+merges the head outputs.
+
 ### FeedForward
 
 Files:
@@ -460,6 +483,11 @@ Responsibilities:
 - Implement the feed-forward network.
 - Transform contextualized representations.
 - Support configurable hidden dimensions and activation functions.
+
+`FeedForward` owns up-projection and down-projection weights and biases with
+shapes `{embeddingDimension, feedForwardDimension}` and
+`{feedForwardDimension, embeddingDimension}`. The selected activation is applied
+between the projections; `Relu` and exact `Gelu` are supported.
 
 ### Normalization
 
@@ -473,6 +501,10 @@ Responsibilities:
 - Maintain any required learnable parameters.
 - Support the normalization configuration of the model.
 
+`LayerNormalization` normalizes over the final dimension using population
+variance and the configured epsilon. It owns a learnable scale initialized to
+ones and a learnable offset initialized to zeros.
+
 ### Residual
 
 Files:
@@ -484,6 +516,9 @@ Responsibilities:
 - Implement residual connections.
 - Preserve information between neural-network operations.
 - Support the selected Transformer block structure.
+
+`ResidualConnection` adds same-shaped floating tensors through the Core `Add`
+operation.
 
 ### TransformerBlock
 
@@ -497,6 +532,11 @@ Responsibilities:
 - Define the computation of one Transformer block.
 - Maintain the parameters belonging to its components.
 
+`TransformerBlock` implements a pre-normalization residual computation:
+`x = x + MultiHeadAttention(LayerNormalization(x))`, followed by
+`x = x + FeedForward(LayerNormalization(x))`. Its parameters are the owned
+normalization, attention, feed-forward, and bias tensors.
+
 ### TransformerStack
 
 Files:
@@ -509,6 +549,9 @@ Responsibilities:
 - Execute the blocks in sequence.
 - Maintain layer ordering.
 - Expose the final hidden representations.
+
+`TransformerStack` constructs `transformerLayers` blocks with the same
+configuration and passes hidden states through them in order.
 
 The number and dimensions of blocks must be determined by model configuration.
 
@@ -559,6 +602,14 @@ Training must update the actual parameters owned by model components.
 
 Avoid introducing duplicate parameter storage.
 
+`ParameterInitializer` uses a deterministic 64-bit pseudorandom stream and
+Box-Muller normal sampling driven by an explicit seed. Weight matrices use the
+configured standard deviation; normalization scales are initialized to ones and
+all biases and offsets to zeros. Components expose their
+actual owned tensors through const and mutable parameter collections. Checkpoint
+serialization and restoration are implemented with the Stage 06 training
+pipeline.
+
 ## 4.5 Output
 
 Location: `Model/Output/`
@@ -577,6 +628,11 @@ Responsibilities:
 - Support the selected output projection configuration.
 - Support weight tying if the architecture adopts it.
 
+`OutputProjection` owns an untied `{embeddingDimension, vocabularySize}` weight
+and a `{vocabularySize}` bias, mapping hidden states of shape
+`{batch, sequence, embeddingDimension}` to logits of shape
+`{batch, sequence, vocabularySize}`.
+
 ### Logits
 
 Files:
@@ -589,6 +645,10 @@ Responsibilities:
 - Provide the output of the projection stage.
 - Preserve logits for training and generation.
 
+`Logits` owns a validated floating rank-3 tensor of shape
+`{batch, sequence, vocabularySize}`. `AlaitakeModel::Forward` returns logits and
+does not calculate probabilities.
+
 ### Probability
 
 Files:
@@ -600,6 +660,10 @@ Responsibilities:
 - Convert logits into probability distributions when required.
 - Implement numerically stable softmax.
 - Support probability-related processing.
+
+`ComputeSoftmaxProbabilities` validates logits and applies the Core numerically
+stable softmax along the vocabulary dimension. Callers request probabilities
+explicitly, for example through `Logits::Probabilities()`.
 
 Do not calculate probabilities unnecessarily during training when the selected loss function can operate directly on logits.
 
@@ -622,6 +686,12 @@ Responsibilities:
 
 All configurable architecture dimensions must be centralized.
 
+The current configuration supports `Float32` and `Float64`, learned absolute
+positional embeddings, and `Relu` or `Gelu` feed-forward activation. Validation
+rejects zero dimensions, head counts that do not divide the embedding dimension,
+non-positive or non-finite epsilon, invalid initialization standard deviation,
+and unsupported data types or enumerations.
+
 ## 4.7 ModelFactory
 
 Files:
@@ -635,6 +705,11 @@ Responsibilities:
 - Validate model configurations.
 - Support different model configurations and variants.
 
+`ModelFactory::Create(config, seed)` validates the configuration and constructs
+all components in deterministic order using `ParameterInitializer(seed)`. The
+same configuration and seed produce identical parameters; different
+configurations produce independently sized models.
+
 ## 4.8 AlaitakeModel
 
 Files:
@@ -647,6 +722,15 @@ Responsibilities:
 - Compose embeddings, Transformer stack, and output projection.
 - Define the complete forward pass.
 - Expose the model's parameter collection to authorized training and serialization systems.
+
+`AlaitakeModel::Forward` accepts Int32 or Int64 token IDs of shape
+`{batch, sequence}`, validates non-empty inputs and `sequence <= contextLength`,
+and runs token embeddings, learned positional addition, the Transformer stack, a
+final layer normalization, and the output projection. It returns `Logits` of
+shape `{batch, sequence, vocabularySize}`; invalid token IDs produce explicit
+errors. `Configuration()`, `ParameterCount()`, `ParameterTensors()`, and
+`MutableParameterTensors()` expose the model configuration and actual owned
+parameters.
 
 This is the primary model abstraction.
 
@@ -663,9 +747,10 @@ Implements the complete training process for independently developing Alaitake.
 Training must operate on the actual model parameters and use the same model definition used by inference.
 
 The Stage 03 foundation implements the `Gradients/` and `Optimization/` components
-over Core numerical tensors. `AlaitakeTraining` depends on `AlaitakeCore` (and
-remains aligned with the eventual `Model` parameter boundary) until the Model and
-full Training pipeline are implemented. Design details are recorded in
+over Core numerical tensors. `AlaitakeTraining` remains aligned with the Model
+parameter boundary; connecting the Stage 05 forward model to differentiable graph
+operations and the full data/loss/checkpoint pipeline is Stage 06 work. Design
+details are recorded in
 `Documentation/Decisions/0002-Automatic-Differentiation-and-Optimization.md`.
 
 ### DataPipeline

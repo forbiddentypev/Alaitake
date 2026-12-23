@@ -5,7 +5,7 @@ implemented in C++.
 
 ## Status
 
-**Stage 04 — Tokenization and Vocabulary.**
+**Stage 05 — Core Model Architecture.**
 
 The repository currently provides a buildable C++20/CMake baseline with:
 
@@ -21,12 +21,17 @@ The repository currently provides a buildable C++20/CMake baseline with:
 - A tokenization foundation: byte-level BPE vocabulary and tokenizer with
   stable special tokens, deterministic training, serialization/loading, and the
   native `TokenizerTool` training/inspection utility.
+- A configurable decoder-only Transformer model: owned deterministic-initialized
+  parameters, token and learned positional embeddings, layer normalization,
+  causal multi-head self-attention, ReLU/GELU feed-forward networks, residual
+  pre-normalization blocks, output projection, logits, and optional softmax
+  probabilities.
 - A diagnostic `Sandbox` executable.
 - Automated tests registered with CTest.
 
-The remaining Model architecture (embeddings, Transformer, output), full Training
-pipeline, Runtime, API, CLI, SDK, Audio, and Evaluation subsystems are not
-implemented yet. See `Documentation/Development/Stages.md` for the roadmap.
+The full Training pipeline (data loading, batching, loss, checkpointing),
+Runtime, API, CLI, SDK, Audio, and Evaluation subsystems are not implemented yet.
+See `Documentation/Development/Stages.md` for the roadmap.
 
 ## Build and Run
 
@@ -48,6 +53,7 @@ dependency policy.
 - `Documentation/Decisions/0001-Numerical-Computing-Foundation.md` — numerical foundation decision
 - `Documentation/Decisions/0002-Automatic-Differentiation-and-Optimization.md` — training foundation decision
 - `Documentation/Decisions/0003-Tokenization-and-Vocabulary.md` — tokenization foundation decision
+- `Documentation/Decisions/0004-Model-Architecture.md` — core model architecture decision
 - `AGENTS.md` — development instructions
 
 ## License

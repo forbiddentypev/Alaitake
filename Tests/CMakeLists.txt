@@ -31,3 +31,14 @@ target_include_directories(AlaitakeTokenizationTests PRIVATE "${PROJECT_SOURCE_D
 target_link_libraries(AlaitakeTokenizationTests PRIVATE AlaitakeModel AlaitakeBuildOptions)
 
 add_test(NAME TokenizationTests COMMAND AlaitakeTokenizationTests)
+
+add_executable(AlaitakeModelTests
+  Model/ModelTests.cpp
+  TestHarness.cpp
+  TestHarness.h
+)
+
+target_include_directories(AlaitakeModelTests PRIVATE "${PROJECT_SOURCE_DIR}")
+target_link_libraries(AlaitakeModelTests PRIVATE AlaitakeModel AlaitakeBuildOptions)
+
+add_test(NAME ModelTests COMMAND AlaitakeModelTests)

@@ -59,7 +59,9 @@ ctest --test-dir build --output-on-failure
 ```
 
 Tests can also be run directly, for example `./build/bin/AlaitakeCoreTests`,
-`./build/bin/AlaitakeTrainingTests`, or `./build/bin/AlaitakeTokenizationTests`.
+`./build/bin/AlaitakeTrainingTests`,
+`./build/bin/AlaitakeTokenizationTests`, or
+`./build/bin/AlaitakeModelTests`.
 
 ## Platform Support
 
@@ -125,6 +127,31 @@ The native `TokenizerTool` executable is built at `build/bin/TokenizerTool`:
 
 Design details are recorded in
 `Documentation/Decisions/0003-Tokenization-and-Vocabulary.md`.
+
+## Model Architecture
+
+The initial decoder-only Transformer is implemented in `Model/` as part of
+`AlaitakeModel`, using only the C++ standard library and Core. It provides:
+
+- `ModelConfig` for centralized dimensions, floating type, positional encoding,
+  activation, normalization epsilon, and initialization scale.
+- `ModelFactory::Create(config, seed)` for deterministic validation and
+  construction of the complete model from an explicit seed.
+- Deterministic parameter initialization and owned parameter access through
+  `Weight`, `Bias`, and each component's `ParameterTensors()` /
+  `MutableParameterTensors()` collection.
+- Token and learned absolute positional embeddings, layer normalization, causal
+  multi-head self-attention, ReLU/GELU feed-forward networks, residual
+  pre-normalization Transformer blocks and stack, a final layer normalization, and
+  an untied output projection.
+- `AlaitakeModel::Forward(tokenIds)` returning `Logits` of shape
+  `{batch, sequence, vocabularySize}` for Int32 or Int64 token IDs of shape
+  `{batch, sequence}`. Softmax probabilities are computed only on request through
+  `Logits::Probabilities()` or `ComputeSoftmaxProbabilities`.
+
+The model forward pass is CPU-only and uses `Float32` or `Float64` tensors.
+Design details are recorded in
+`Documentation/Decisions/0004-Model-Architecture.md`.
 
 ## Dependency Policy
 
