@@ -18,7 +18,7 @@ against `AlaitakeModel` and `AlaitakeCore`; it does not link against or include
 | Inference | `Runtime/Inference/` | Loaded inference session owning the model and tokenizer, encoding/decoding, full-sequence forward, and generation entry points. |
 | Generation | `Runtime/Generation/` | Prefill plus cached autoregressive decoding, greedy and sampled token selection, stop conditions, context overflow policy, and streaming callback. |
 | Memory | `Runtime/Memory/` | Exact parameter and key-value cache sizing, conservative workspace estimate, memory limits, and process RSS/peak-RSS reporting where `/proc` is available. |
-| Quantization | `Runtime/Quantization/` | Offline symmetric int8 per-row weight quantization/reconstruction and error measurement used for the Stage 08 quantization investigation. |
+| Quantization | `Runtime/Quantization/` | Symmetric int8 per-row quantization, error measurement, and compact inference model files. |
 | Serving | `Runtime/Serving/` | Reserved for later service integration; Stage 08 does not expose a network service. The public API/HTTP layer is Stage 09. |
 
 ## Model Loading
@@ -238,8 +238,8 @@ CPU execution investigation findings:
   Runtime outputs inherit its malformed words and limited generalization.
 - The Runtime is single-sequence, CPU-only, and uses scalar reference model
   operations.
-- Quantized execution is an offline analysis module, not an active inference
-  backend; only rank-2 parameter matrices are quantized in the study.
+- Compact int8 files reconstruct floating-point parameters when loaded.
+  Native int8 computation is not implemented.
 - ARM64/Android Termux execution and ASan/UBSan runs were not verified in this
   environment; Linux x86-64 was verified.
 - The Stage 09 public API and SDK are documented in

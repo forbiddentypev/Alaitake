@@ -5,6 +5,7 @@
 #include "Runtime/Memory/RuntimeMemory.h"
 #include "Runtime/ModelLoader/RuntimeModelLoader.h"
 #include "Runtime/Quantization/Int8WeightQuantization.h"
+#include "Runtime/Quantization/QuantizedModelFile.h"
 
 #include <algorithm>
 #include <charconv>
@@ -25,6 +26,7 @@ struct CommandOptions {
     std::string checkpointPath;
     std::string tokenizerPath;
     std::string prompt;
+    std::string outputPath;
 
     std::size_t maxNewTokens = 40U;
     double temperature = 0.0;
@@ -33,6 +35,7 @@ struct CommandOptions {
     std::uint64_t seed = 20261223ULL;
     std::size_t samples = 1U;
     std::size_t runs = 3U;
+    std::size_t warmup = 0U;
     bool stopOnEndOfSequence = true;
     bool allowSpecialTokens = false;
     alaitake::ContextOverflowPolicy contextOverflow =
@@ -86,6 +89,7 @@ void PrintUsage(std::ostream& output) {
               " --prompt <text> [options]\n"
            << "  RuntimeTool quantize-study --checkpoint <path>"
               " --tokenizer <path> --prompt <text> [options]\n"
+           << "  RuntimeTool quantize-export --checkpoint <path> --output <new path>\n"
            << "  RuntimeTool --help\n"
            << "\nGeneration options:\n"
            << "  --max-new-tokens <n>      Maximum tokens to generate\n"
@@ -99,6 +103,7 @@ void PrintUsage(std::ostream& output) {
            << "  --context-policy <reject|truncate>\n"
            << "  --samples <n>             Number of generate samples\n"
            << "  --runs <n>                Number of benchmark runs\n"
+           << "  --warmup <n>              Unmeasured benchmark runs\n"
            << "  --checkpoint-limit-mb <n> Maximum checkpoint file size\n"
            << "  --memory-limit-mb <n>     Maximum planned inference memory\n";
 }
@@ -112,6 +117,8 @@ bool ParseOption(const std::string& flag,
         options.tokenizerPath = value;
     } else if (flag == "--prompt") {
         options.prompt = value;
+    } else if (flag == "--output") {
+        options.outputPath = value;
     } else if (flag == "--max-new-tokens") {
         if (!ParseUnsigned(value, options.maxNewTokens)) {
             return false;
@@ -164,6 +171,10 @@ bool ParseOption(const std::string& flag,
         }
     } else if (flag == "--runs") {
         if (!ParseUnsigned(value, options.runs)) {
+            return false;
+        }
+    } else if (flag == "--warmup") {
+        if (!ParseUnsigned(value, options.warmup)) {
             return false;
         }
     } else if (flag == "--checkpoint-limit-mb") {
@@ -382,8 +393,17 @@ int BenchmarkCommand(const CommandOptions& options) {
         std::cout << "Process RSS: unavailable on this platform\n";
     }
 
+    for (std::size_t run = 0U; run < options.warmup; ++run) {
+        const auto result = engine.Value().Generate(
+            options.prompt, BuildGenerationOptions(options, run));
+        if (!result) {
+            std::cerr << "Error: " << result.Error().ToString() << '\n';
+            return 1;
+        }
+    }
     double totalMilliseconds = 0.0;
     std::size_t totalTokens = 0U;
+    std::vector<double> latencies;
     for (std::size_t run = 0; run < options.runs; ++run) {
         const alaitake::GenerationOptions generation =
             BuildGenerationOptions(options, run);
@@ -400,6 +420,7 @@ int BenchmarkCommand(const CommandOptions& options) {
         const std::size_t tokens = result.Value().generatedTokenIds.size();
         totalMilliseconds += milliseconds;
         totalTokens += tokens;
+        latencies.push_back(milliseconds);
         std::cout << "Run " << (run + 1U) << ": tokens=" << tokens
                   << " time_ms=" << milliseconds << " stop="
                   << alaitake::ToString(result.Value().stopReason)
@@ -412,9 +433,16 @@ int BenchmarkCommand(const CommandOptions& options) {
         totalMilliseconds > 0.0
             ? static_cast<double>(totalTokens) * 1000.0 / totalMilliseconds
             : 0.0;
+    std::sort(latencies.begin(), latencies.end());
+    const double median = (latencies[(latencies.size() - 1U) / 2U] +
+                           latencies[latencies.size() / 2U]) / 2.0;
+    // Nearest-rank 95th percentile, without multiplication overflow.
+    const std::size_t p95Index = latencies.size() - 1U - latencies.size() / 20U;
     const alaitake::ProcessMemoryUsage afterRuns =
         alaitake::QueryProcessMemoryUsage();
     std::cout << "Average time ms: " << averageMilliseconds << '\n'
+              << "Median time ms: " << median << '\n'
+              << "P95 time ms: " << latencies[p95Index] << '\n'
               << "Total generated tokens: " << totalTokens << '\n'
               << "Throughput tokens/s: " << tokensPerSecond << '\n';
     if (afterRuns.available) {
@@ -694,6 +722,25 @@ int main(int argc, char** argv) {
             return 1;
         }
         return QuantizeStudyCommand(options);
+    }
+    if (command == "quantize-export") {
+        if (options.checkpointPath.empty() || options.outputPath.empty()) {
+            std::cerr << "Error: quantize-export requires --checkpoint and --output\n";
+            return 1;
+        }
+        auto model = alaitake::RuntimeModelLoader::LoadCheckpoint(
+            options.checkpointPath, BuildLimits(options));
+        if (!model) {
+            std::cerr << "Error: " << model.Error().ToString() << '\n';
+            return 1;
+        }
+        const auto status = alaitake::SaveQuantizedModel(model.Value(), options.outputPath);
+        if (!status) {
+            std::cerr << "Error: " << status.ToString() << '\n';
+            return 1;
+        }
+        std::cout << "Quantized model written to " << options.outputPath << '\n';
+        return 0;
     }
     std::cerr << "Error: unknown command: " << command << "\n";
     PrintUsage(std::cerr);

@@ -225,7 +225,9 @@ Alaitake/
 │   │   └── TokenSampler.cpp
 │   ├── Quantization/
 │   │   ├── Int8WeightQuantization.h
-│   │   └── Int8WeightQuantization.cpp
+│   │   ├── Int8WeightQuantization.cpp
+│   │   ├── QuantizedModelFile.h
+│   │   └── QuantizedModelFile.cpp
 │   ├── Memory/
 │   │   ├── RuntimeMemory.h
 │   │   ├── RuntimeMemory.cpp
@@ -981,9 +983,11 @@ Transformer implementation.
 
 `Runtime/Quantization/Int8WeightQuantization.{h,cpp}` provides offline
 symmetric per-row signed-int8 quantization, dequantization, and reconstruction
-error metrics for rank-2 parameter matrices. It is groundwork for investigating
-storage/quality tradeoffs and does not replace the original floating
-representation used by active inference.
+error metrics for rank-2 parameter matrices. `QuantizedModelFile` stores
+rank-2 matrices as int8 values with per-row scales in a versioned inference
+file. The Runtime reconstructs floating tensors on load and executes the
+existing floating kernels. Compact storage does not reduce resident model
+parameter memory or provide int8 compute acceleration.
 
 ### Memory
 

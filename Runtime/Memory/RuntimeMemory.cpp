@@ -151,11 +151,14 @@ Result<RuntimeMemoryPlan> PlanInferenceMemory(const ModelConfig& config,
             ErrorCode::OutOfMemory,
             "Inference workspace estimate exceeds addressable memory"));
     }
-    // The attention softmax weight vector holds one double per context slot.
+    // Attention softmax and output projection each use double workspaces.
     std::size_t attentionWeightBytes = 0U;
+    std::size_t projectionBytes = 0U;
     if (!CheckedMultiply(config.contextLength, sizeof(double),
                          attentionWeightBytes) ||
-        !CheckedAdd(workspaceBytes, attentionWeightBytes, workspaceBytes)) {
+        !CheckedMultiply(config.vocabularySize, sizeof(double), projectionBytes) ||
+        !CheckedAdd(workspaceBytes, attentionWeightBytes, workspaceBytes) ||
+        !CheckedAdd(workspaceBytes, projectionBytes, workspaceBytes)) {
         return Result<RuntimeMemoryPlan>::Failure(Status::Failure(
             ErrorCode::OutOfMemory,
             "Inference workspace estimate exceeds addressable memory"));

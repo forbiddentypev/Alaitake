@@ -658,18 +658,12 @@ Status Checkpoint::Save(const std::string& path) const {
     std::error_code renameError;
     std::filesystem::rename(temporaryPath, path, renameError);
     if (renameError) {
-        std::error_code removeError;
-        std::filesystem::remove(path, removeError);
-        renameError.clear();
-        std::filesystem::rename(temporaryPath, path, renameError);
-        if (renameError) {
-            std::error_code cleanupError;
-            std::filesystem::remove(temporaryPath, cleanupError);
-            return Status::Failure(
-                ErrorCode::IoFailure,
-                "Unable to move checkpoint into place: " +
-                    path);
-        }
+        // Preserve the previous checkpoint if replacement fails.
+        std::error_code cleanupError;
+        std::filesystem::remove(temporaryPath, cleanupError);
+        return Status::Failure(
+            ErrorCode::IoFailure,
+            "Unable to move checkpoint into place: " + path);
     }
     return Status::Ok();
 }

@@ -16,6 +16,7 @@
 #include "Runtime/Memory/RuntimeMemory.h"
 #include "Runtime/ModelLoader/RuntimeModelLoader.h"
 #include "Runtime/Quantization/Int8WeightQuantization.h"
+#include "Runtime/Quantization/QuantizedModelFile.h"
 #include "Tests/TestHarness.h"
 
 #include <bit>
@@ -308,6 +309,105 @@ alaitake::TokenId GreedyRegularToken(const alaitake::Tensor& logits,
 }
 
 }  // namespace
+
+ALAITAKE_TEST_CASE(NextTokenProjectionMatchesFullCachedForward) {
+    for (const auto type : {alaitake::DataType::Float32, alaitake::DataType::Float64}) {
+        alaitake::ModelConfig config = TinyConfig();
+        config.dataType = type;
+        auto model = RequireResult(alaitake::ModelFactory::Create(config, 13U));
+        auto fullCache = RequireResult(alaitake::KeyValueCache::Create(config));
+        auto nextCache = RequireResult(alaitake::KeyValueCache::Create(config));
+        const auto tokens = MakeTensor<std::int32_t>({1, 3}, {1, 4, 7});
+        const auto full = RequireResult(model.ForwardWithCache(tokens, fullCache));
+        const auto next = RequireResult(model.ForwardNextTokenWithCache(tokens, nextCache));
+        ALAITAKE_EXPECT_EQ(next.SequenceLength(), std::size_t{1});
+        ALAITAKE_EXPECT_EQ(nextCache.Position(), std::size_t{3});
+        const auto fullValues = FlattenLogits(full);
+        const auto nextValues = FlattenLogits(next);
+        const std::size_t offset = 2U * config.vocabularySize;
+        for (std::size_t i = 0U; i < nextValues.size(); ++i)
+            ALAITAKE_EXPECT_EQ(nextValues[i], fullValues[offset + i]);
+        const auto step = MakeTensor<std::int32_t>({1, 1}, {2});
+        const auto fullStep = FlattenLogits(RequireResult(model.ForwardWithCache(step, fullCache)));
+        const auto nextStep = FlattenLogits(RequireResult(model.ForwardNextTokenWithCache(step, nextCache)));
+        ALAITAKE_EXPECT_TRUE(fullStep == nextStep);
+    }
+}
+
+ALAITAKE_TEST_CASE(RepeatedGenerationRemainsDeterministic) {
+    const auto config = TinyConfig();
+    auto model = RequireResult(alaitake::ModelFactory::Create(config, 71U));
+    TemporaryFile checkpoint(".ckpt");
+    checkpoint.Write(BuildCheckpointBytes(model, 0U));
+    auto tokenizer = CreateByteTokenizer();
+    TemporaryFile tokenizerFile(".ala");
+    SaveTokenizer(tokenizer, tokenizerFile.Path());
+    auto engine = RequireResult(alaitake::InferenceEngine::Load(
+        checkpoint.Path(), tokenizerFile.Path()));
+    alaitake::GenerationOptions options;
+    options.maxNewTokens = 3U;
+    options.temperature = 0.8;
+    options.seed = 17U;
+    const auto reference = RequireResult(engine.Generate("abc", options));
+    for (std::size_t run = 0U; run < 150U; ++run) {
+        const auto result = RequireResult(engine.Generate("abc", options));
+        ALAITAKE_EXPECT_TRUE(result.generatedTokenIds == reference.generatedTokenIds);
+        ALAITAKE_EXPECT_EQ(result.stopReason, reference.stopReason);
+    }
+}
+
+ALAITAKE_TEST_CASE(QuantizedModelFileRoundTripsAndHonorsLimits) {
+    for (const auto type : {alaitake::DataType::Float32, alaitake::DataType::Float64}) {
+        auto config = TinyConfig();
+        config.dataType = type;
+        auto model = RequireResult(alaitake::ModelFactory::Create(config, 42U));
+        alaitake::LoadedModelInfo info;
+        info.configuration = config;
+        info.globalStep = 123U;
+        alaitake::LoadedModel original{std::move(model), info};
+        TemporaryFile file(".q8");
+        RequireOk(alaitake::SaveQuantizedModel(original, file.Path()));
+        ALAITAKE_EXPECT_TRUE(alaitake::IsQuantizedModelFile(file.Path()));
+        ALAITAKE_EXPECT_FALSE(alaitake::SaveQuantizedModel(original, file.Path()).IsOk());
+        auto loaded = RequireResult(alaitake::RuntimeModelLoader::LoadCheckpoint(file.Path()));
+        ALAITAKE_EXPECT_EQ(loaded.info.globalStep, std::uint64_t{123});
+        const auto before = original.model.ParameterTensors();
+        const auto after = loaded.model.ParameterTensors();
+        ALAITAKE_EXPECT_EQ(before.size(), after.size());
+        for (std::size_t i = 0U; i < before.size(); ++i) {
+            ALAITAKE_EXPECT_TRUE(before[i]->Shape() == after[i]->Shape());
+            if (before[i]->Shape().Rank() == 2U) {
+                const auto quantized = RequireResult(alaitake::QuantizeMatrixInt8PerRow(*before[i]));
+                const auto restored = RequireResult(alaitake::DequantizeMatrixInt8(quantized));
+                const auto error = RequireResult(alaitake::EvaluateQuantizationError(restored, *after[i]));
+                ALAITAKE_EXPECT_EQ(error.maximumAbsoluteError, 0.0);
+            } else {
+                const auto error = RequireResult(alaitake::EvaluateQuantizationError(*before[i], *after[i]));
+                ALAITAKE_EXPECT_EQ(error.maximumAbsoluteError, 0.0);
+            }
+        }
+        alaitake::RuntimeLimits limits;
+        limits.maximumCheckpointBytes = 8U;
+        ExpectFailure(alaitake::RuntimeModelLoader::LoadCheckpoint(file.Path(), limits),
+                      alaitake::ErrorCode::OutOfMemory);
+        limits = {};
+        limits.maximumMemoryBytes = 1U;
+        ExpectFailure(alaitake::RuntimeModelLoader::LoadCheckpoint(file.Path(), limits),
+                      alaitake::ErrorCode::OutOfMemory);
+        {
+            std::fstream bytes(file.Path(), std::ios::binary | std::ios::in | std::ios::out);
+            bytes.seekg(-1, std::ios::end);
+            const int last = bytes.get();
+            bytes.seekp(-1, std::ios::end);
+            bytes.put(static_cast<char>(last ^ 1));
+        }
+        ExpectFailure(alaitake::RuntimeModelLoader::LoadCheckpoint(file.Path()),
+                      alaitake::ErrorCode::InvalidArgument);
+        std::filesystem::resize_file(file.Path(), 12U);
+        ExpectFailure(alaitake::RuntimeModelLoader::LoadCheckpoint(file.Path()),
+                      alaitake::ErrorCode::InvalidArgument);
+    }
+}
 
 ALAITAKE_TEST_CASE(CachedForwardMatchesFullForward) {
     alaitake::ModelConfig config;

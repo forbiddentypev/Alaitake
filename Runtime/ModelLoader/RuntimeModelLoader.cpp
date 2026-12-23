@@ -5,6 +5,7 @@
 #include "Model/ModelFactory.h"
 #include "Model/Parameters/ParameterLayout.h"
 #include "Runtime/Memory/RuntimeMemory.h"
+#include "Runtime/Quantization/QuantizedModelFile.h"
 
 #include <bit>
 #include <cmath>
@@ -684,6 +685,9 @@ Result<LoadedModel> RuntimeModelLoader::LoadCheckpoint(
     const std::string& checkpointPath,
     const RuntimeLimits& limits) {
     try {
+        if (IsQuantizedModelFile(checkpointPath)) {
+            return LoadQuantizedModel(checkpointPath, limits);
+        }
         return LoadCheckpointUnchecked(checkpointPath, limits);
     } catch (const std::bad_alloc&) {
         return Result<LoadedModel>::Failure(Status::Failure(

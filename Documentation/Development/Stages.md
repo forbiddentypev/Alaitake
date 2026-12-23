@@ -219,6 +219,12 @@ does not yet satisfy the practical capability criteria. See the
 
 Improve the system's efficiency and operational stability.
 
+**Status**
+
+The x86-64 implementation and validation are documented in
+[Performance and reliability](../Runtime/PerformanceReliability.md).
+Native ARM64 benchmarking remains outstanding.
+
 **Work**
 - Profile training and inference.
 - Optimize tensor operations and memory usage.

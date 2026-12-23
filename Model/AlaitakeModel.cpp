@@ -83,6 +83,16 @@ Result<Logits> AlaitakeModel::Forward(const Tensor& tokenIds) const {
 Result<Logits> AlaitakeModel::ForwardWithCache(
     const Tensor& tokenIds,
     KeyValueCache& cache) const {
+    return ForwardCached(tokenIds, cache, false);
+}
+
+Result<Logits> AlaitakeModel::ForwardNextTokenWithCache(
+    const Tensor& tokenIds, KeyValueCache& cache) const {
+    return ForwardCached(tokenIds, cache, true);
+}
+
+Result<Logits> AlaitakeModel::ForwardCached(
+    const Tensor& tokenIds, KeyValueCache& cache, bool lastOnly) const {
     if (!tokenIds.IsTyped<std::int32_t>() &&
         !tokenIds.IsTyped<std::int64_t>()) {
         return Result<Logits>::Failure(Status::Failure(
@@ -137,8 +147,9 @@ Result<Logits> AlaitakeModel::ForwardWithCache(
     if (!normalizedHiddenStates) {
         return Result<Logits>::Failure(normalizedHiddenStates.Error());
     }
-    Result<Logits> logits =
-        mOutputProjection.Forward(normalizedHiddenStates.Value());
+    Result<Logits> logits = lastOnly
+        ? mOutputProjection.ForwardLast(normalizedHiddenStates.Value())
+        : mOutputProjection.Forward(normalizedHiddenStates.Value());
     if (!logits) {
         return Result<Logits>::Failure(logits.Error());
     }

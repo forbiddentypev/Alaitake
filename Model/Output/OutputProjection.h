@@ -25,6 +25,8 @@ public:
         ParameterInitializer& initializer);
 
     Result<Logits> Forward(const Tensor& hiddenStates) const;
+    // Projects only the final position of each sequence.
+    Result<Logits> ForwardLast(const Tensor& hiddenStates) const;
 
     std::size_t VocabularySize() const noexcept;
     std::size_t EmbeddingDimension() const noexcept;
@@ -34,6 +36,7 @@ public:
     std::vector<Tensor*> MutableParameterTensors();
 
 private:
+    Result<Logits> Project(const Tensor& hiddenStates, bool lastOnly) const;
     OutputProjection(std::size_t vocabularySize,
                      std::size_t embeddingDimension,
                      Weight weight,

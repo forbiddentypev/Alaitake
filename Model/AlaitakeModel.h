@@ -37,6 +37,9 @@ public:
     // success. Logits cover the newly appended positions only.
     Result<Logits> ForwardWithCache(const Tensor& tokenIds,
                                     KeyValueCache& cache) const;
+    // Appends all tokens to the cache and projects only the final position.
+    Result<Logits> ForwardNextTokenWithCache(const Tensor& tokenIds,
+                                             KeyValueCache& cache) const;
 
     const ModelConfig& Configuration() const noexcept;
     DataType Type() const noexcept;
@@ -45,6 +48,8 @@ public:
     std::vector<Tensor*> MutableParameterTensors();
 
 private:
+    Result<Logits> ForwardCached(const Tensor& tokenIds, KeyValueCache& cache,
+                                bool lastOnly) const;
     friend class ModelFactory;
 
     AlaitakeModel(ModelConfig config,

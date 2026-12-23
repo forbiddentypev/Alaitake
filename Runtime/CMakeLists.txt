@@ -15,6 +15,8 @@ add_library(AlaitakeRuntime STATIC
   ModelLoader/RuntimeModelLoader.h
   Quantization/Int8WeightQuantization.cpp
   Quantization/Int8WeightQuantization.h
+  Quantization/QuantizedModelFile.cpp
+  Quantization/QuantizedModelFile.h
 )
 
 target_include_directories(AlaitakeRuntime PUBLIC "${PROJECT_SOURCE_DIR}")

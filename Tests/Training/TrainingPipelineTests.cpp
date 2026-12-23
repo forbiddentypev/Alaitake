@@ -1734,6 +1734,12 @@ ALAITAKE_TEST_CASE(TrainerCheckpointsRestoreResumeAndReproduce) {
         ALAITAKE_EXPECT_EQ(
             reference.checkpoint.Save("").Code(),
             alaitake::ErrorCode::InvalidArgument);
+        // A failed replacement must leave the existing destination intact.
+        TemporaryFile destination("alaitake-stage06-existing-directory");
+        std::filesystem::create_directory(destination.Path());
+        ALAITAKE_EXPECT_EQ(reference.checkpoint.Save(destination.Path()).Code(),
+                           alaitake::ErrorCode::IoFailure);
+        ALAITAKE_EXPECT_TRUE(std::filesystem::is_directory(destination.Path()));
     }
 
     {

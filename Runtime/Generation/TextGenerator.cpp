@@ -98,8 +98,13 @@ Result<GenerationResult> GenerateText(
             effectivePrompt.end());
     }
 
+    // Allocate only the positions this request can use. The subtraction
+    // avoids overflow when a caller supplies a large generation bound.
+    const std::size_t available = contextLength - effectivePrompt.size();
+    const std::size_t capacity = effectivePrompt.size() +
+        std::min(available, options.maxNewTokens);
     Result<KeyValueCache> cacheResult =
-        KeyValueCache::Create(config, contextLength);
+        KeyValueCache::Create(config, capacity);
     if (!cacheResult) {
         return Result<GenerationResult>::Failure(cacheResult.Error());
     }
@@ -110,14 +115,13 @@ Result<GenerationResult> GenerateText(
         return Result<GenerationResult>::Failure(promptTensor.Error());
     }
     Result<Logits> prefillLogits =
-        model.ForwardWithCache(promptTensor.Value(), cache);
+        model.ForwardNextTokenWithCache(promptTensor.Value(), cache);
     if (!prefillLogits) {
         return Result<GenerationResult>::Failure(prefillLogits.Error());
     }
 
     const std::size_t vocabularySize = vocabulary.Size();
-    std::size_t rowOffset =
-        (effectivePrompt.size() - 1U) * vocabularySize;
+    const std::size_t rowOffset = 0U;
 
     const TokenId eosId =
         vocabulary.SpecialTokenId(SpecialToken::Eos);
@@ -211,13 +215,12 @@ Result<GenerationResult> GenerateText(
             return Result<GenerationResult>::Failure(stepTensor.Error());
         }
         Result<Logits> stepLogits =
-            model.ForwardWithCache(stepTensor.Value(), cache);
+            model.ForwardNextTokenWithCache(stepTensor.Value(), cache);
         if (!stepLogits) {
             return Result<GenerationResult>::Failure(stepLogits.Error());
         }
         ++result.modelForwardCalls;
         prefillLogits = std::move(stepLogits);
-        rowOffset = 0U;
     }
 
     result.finalContextTokens =
