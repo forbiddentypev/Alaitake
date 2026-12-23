@@ -5,7 +5,7 @@ implemented in C++.
 
 ## Status
 
-**Stage 03 — Automatic Differentiation and Optimization.**
+**Stage 04 — Tokenization and Vocabulary.**
 
 The repository currently provides a buildable C++20/CMake baseline with:
 
@@ -18,12 +18,15 @@ The repository currently provides a buildable C++20/CMake baseline with:
   accumulation and zeroing, finite-difference gradient checks, AdamW with
   decoupled weight decay, global-norm gradient clipping, and a warmup/cosine
   learning-rate scheduler.
+- A tokenization foundation: byte-level BPE vocabulary and tokenizer with
+  stable special tokens, deterministic training, serialization/loading, and the
+  native `TokenizerTool` training/inspection utility.
 - A diagnostic `Sandbox` executable.
 - Automated tests registered with CTest.
 
-The Model, full Training pipeline, Runtime, API, CLI, SDK, Audio, and Evaluation
-subsystems are not implemented yet. See `Documentation/Development/Stages.md` for
-the roadmap.
+The remaining Model architecture (embeddings, Transformer, output), full Training
+pipeline, Runtime, API, CLI, SDK, Audio, and Evaluation subsystems are not
+implemented yet. See `Documentation/Development/Stages.md` for the roadmap.
 
 ## Build and Run
 
@@ -44,6 +47,7 @@ dependency policy.
 - `Documentation/Development/Build.md` — build and development procedures
 - `Documentation/Decisions/0001-Numerical-Computing-Foundation.md` — numerical foundation decision
 - `Documentation/Decisions/0002-Automatic-Differentiation-and-Optimization.md` — training foundation decision
+- `Documentation/Decisions/0003-Tokenization-and-Vocabulary.md` — tokenization foundation decision
 - `AGENTS.md` — development instructions
 
 ## License

@@ -58,8 +58,8 @@ The Sandbox executable is produced at `build/bin/Sandbox`.
 ctest --test-dir build --output-on-failure
 ```
 
-Tests can also be run directly, for example `./build/bin/AlaitakeCoreTests` or
-`./build/bin/AlaitakeTrainingTests`.
+Tests can also be run directly, for example `./build/bin/AlaitakeCoreTests`,
+`./build/bin/AlaitakeTrainingTests`, or `./build/bin/AlaitakeTokenizationTests`.
 
 ## Platform Support
 
@@ -104,6 +104,27 @@ component libraries:
 These components use the Core floating-point tensor operations and add no
 third-party dependencies. Design details are recorded in
 `Documentation/Decisions/0002-Automatic-Differentiation-and-Optimization.md`.
+
+## Tokenization and Vocabulary
+
+The byte-level BPE tokenization foundation is implemented in
+`Model/Tokenization/` as part of `AlaitakeModel`, using only the C++ standard
+library and Core status/result types. It provides vocabulary mappings, special
+tokens (`<pad>`, `<bos>`, `<eos>`, `<unk>`), deterministic tokenizer training,
+encoding/decoding, and versioned save/load for vocabularies and tokenizers.
+
+The native `TokenizerTool` executable is built at `build/bin/TokenizerTool`:
+
+```bash
+./build/bin/TokenizerTool train --input corpus.txt --output tokenizer.ala \
+  --vocabulary-size 512 --minimum-frequency 2
+./build/bin/TokenizerTool inspect tokenizer.ala
+./build/bin/TokenizerTool encode tokenizer.ala "Hello, 世界!"
+./build/bin/TokenizerTool decode tokenizer.ala "72,101"
+```
+
+Design details are recorded in
+`Documentation/Decisions/0003-Tokenization-and-Vocabulary.md`.
 
 ## Dependency Policy
 

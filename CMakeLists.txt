@@ -67,6 +67,7 @@ add_subdirectory(Evaluation)
 add_subdirectory(SDK)
 add_subdirectory(Applications)
 add_subdirectory(Sandbox)
+add_subdirectory(Tools)
 
 if(ALAITAKE_BUILD_TESTS)
   enable_testing()

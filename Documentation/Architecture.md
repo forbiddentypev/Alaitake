@@ -256,6 +256,8 @@ Alaitake/
 │   └── Examples/
 │
 ├── Tools/
+│   ├── CMakeLists.txt
+│   └── TokenizerTool.cpp
 │
 ├── Tests/
 │   ├── Model/
@@ -314,11 +316,32 @@ This subsystem defines how text is represented, how information flows through th
 
 It must not contain application-specific functionality, HTTP handling, terminal rendering, or training orchestration.
 
+At Stage 04, `AlaitakeModel` is a static library compiling the Tokenization
+translation units. The remaining Model components described below are future work.
+
 ## 4.1 Tokenization
 
 Location: `Model/Tokenization/`
 
 Responsible for converting text into numerical token IDs and reconstructing text from generated token IDs.
+
+The Stage 04 implementation provides a byte-level BPE tokenization foundation:
+
+- `Vocabulary` stores contiguous token IDs, stable special tokens (`pad`, `bos`,
+  `eos`, `unk`), unique token byte strings, and versioned serialization/loading.
+  It remains independent of the tokenization algorithm.
+- `Encoding` implements deterministic byte-level BPE encoding with ordered merge
+  rules, optional special-token parsing, BOS/EOS insertion, and `<unk>` fallback
+  for bytes missing from a vocabulary.
+- `Decoding` reconstructs token bytes, skips special tokens by default with an
+  option to include their literal text, and rejects unknown IDs explicitly.
+- `Tokenizer` coordinates encoding/decoding, deterministic BPE training from a
+  corpus, and versioned tokenizer artifact save/load.
+- `Tools/TokenizerTool.cpp` provides native training, inspection, encode, and
+  decode commands.
+
+Design details are recorded in
+`Documentation/Decisions/0003-Tokenization-and-Vocabulary.md`.
 
 ### Tokenizer
 
