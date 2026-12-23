@@ -247,6 +247,12 @@ cmake --build build -j
 ./build/bin/Sandbox
 ```
 
+Run automated tests with:
+
+```bash
+ctest --test-dir build --output-on-failure
+```
+
 If the build configuration or output location changes, update these instructions and the architecture documentation.
 
 Run relevant automated tests after modifications.

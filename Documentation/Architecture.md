@@ -78,6 +78,20 @@ Alaitake/
 │   ├── Development/
 │   └── Decisions/
 │
+├── Core/
+│   ├── CMakeLists.txt
+│   ├── Assert.h
+│   ├── Assert.cpp
+│   ├── Log.h
+│   ├── Log.cpp
+│   ├── Platform.h
+│   ├── Platform.cpp
+│   ├── Status.h
+│   └── Status.cpp
+│
+├── External/
+│   └── README.md
+│
 ├── Model/
 │   ├── CMakeLists.txt
 │   │
@@ -238,6 +252,23 @@ Alaitake/
 ```
 
 The structure describes the intended architecture. Future subsystems must be introduced progressively rather than populated with empty placeholder implementations.
+
+## 3.1 Core Subsystem
+
+Location: `Core/`
+
+Provides the foundational facilities shared by all other subsystems.
+
+Responsibilities:
+
+- Platform, compiler, architecture, and build-mode detection.
+- Logging with configurable severity levels and output streams.
+- Explicit status and error representation.
+- Debug assertions.
+
+Core depends only on the C++ standard library and must not depend on any other Alaitake subsystem. Every other subsystem may depend on Core.
+
+Third-party dependencies are placed in `External/` only when justified and documented according to `Documentation/Development/Build.md`. No third-party dependency is currently required.
 
 ---
 
@@ -1148,6 +1179,8 @@ Tests must use small configurations wherever possible.
 
 Full-scale training must never be required to run the ordinary test suite.
 
+Automated tests use the lightweight in-repository harness in `Tests/TestHarness.h` and `Tests/TestHarness.cpp`, are registered with CTest, and must not require Python or an external test framework.
+
 ---
 
 # 15. Experiments Subsystem
@@ -1223,6 +1256,8 @@ In particular:
 
 Avoid circular dependencies.
 
+Core is the foundation beneath every subsystem: all subsystems may depend on Core, and Core depends on none of them.
+
 ---
 
 # 17. Build System
@@ -1262,6 +1297,23 @@ The build configuration must support Debug and Release configurations.
 Platform-specific settings must be isolated appropriately.
 
 Do not make optional future subsystems mandatory build dependencies.
+
+## 17.1 Current Build Configuration
+
+The current Stage 01 build configuration:
+
+- Uses C++20 with compiler extensions disabled.
+- Provides the `AlaitakeCore` static library and enforces project warnings through the `AlaitakeBuildOptions` interface target.
+- Reserves interface targets `AlaitakeModel`, `AlaitakeTraining`, `AlaitakeRuntime`, `AlaitakeAPI`, `AlaitakeAudio`, `AlaitakeEvaluation`, and `AlaitakeSDK` until their implementations are introduced.
+- Provides `ALAITAKE_BUILD_TESTS` (default `ON`) and `ALAITAKE_WARNINGS_AS_ERRORS` (default `OFF`) CMake options.
+- Places executables in `build/bin/` and libraries in `build/lib/`.
+- Registers automated tests with CTest; run them with:
+
+```bash
+ctest --test-dir build --output-on-failure
+```
+
+Detailed build and development procedures are documented in `Documentation/Development/Build.md`.
 
 ---
 

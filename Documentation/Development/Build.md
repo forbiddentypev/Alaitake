@@ -1,0 +1,91 @@
+# Building and Developing Alaitake
+
+## Requirements
+
+- CMake 3.20 or newer.
+- A C++20 compiler (GCC 10+, Clang 11+, or a compatible compiler).
+- `make` or `ninja` as the build tool.
+- No Python interpreter, Python package, or scripting runtime is required.
+
+## Configuring and Building
+
+From the repository root:
+
+```bash
+cmake -S . -B build
+cmake --build build -j
+```
+
+The default build type is `Release` when no build type is specified.
+
+For a development build with assertions enabled:
+
+```bash
+cmake -S . -B build-debug -DCMAKE_BUILD_TYPE=Debug
+cmake --build build-debug -j
+```
+
+## Build Options
+
+| Option | Default | Purpose |
+|---|---|---|
+| `ALAITAKE_BUILD_TESTS` | `ON` | Build automated tests and register them with CTest. |
+| `ALAITAKE_WARNINGS_AS_ERRORS` | `OFF` | Treat project compiler warnings as errors. |
+
+Example strict build:
+
+```bash
+cmake -S . -B build -DALAITAKE_WARNINGS_AS_ERRORS=ON
+cmake --build build -j
+```
+
+## Outputs
+
+- Executables: `build/bin/`
+- Libraries: `build/lib/`
+
+The Sandbox executable is produced at `build/bin/Sandbox`.
+
+## Running Sandbox
+
+```bash
+./build/bin/Sandbox
+```
+
+## Running Tests
+
+```bash
+ctest --test-dir build --output-on-failure
+```
+
+Tests can also be run directly, for example `./build/bin/AlaitakeCoreTests`.
+
+## Platform Support
+
+The build is designed for Linux x86-64, Linux ARM64, and Android ARM64 through Termux.
+
+- CPU-only execution is the baseline; no GPU is required.
+- Platform detection is isolated in `Core/Platform.cpp` and uses standard compiler
+  predefined macros (for example `__linux__`, `__ANDROID__`, `__x86_64__`,
+  `__aarch64__`).
+- On Termux, install a C++ toolchain and CMake through the Termux package manager,
+  then use the same CMake configure, build, and test commands.
+- Linux x86-64 is the current development and verification environment. ARM64 and
+  Android ARM64 builds have not yet been verified in this repository.
+
+## Dependency Policy
+
+The project uses native C++ and the C++ standard library. Prohibited implementation
+languages (Python, C#, JavaScript, TypeScript, and shell scripts as substitutes for
+application functionality) must not be introduced directly or through dependencies.
+
+Third-party dependencies are kept in `External/` only when justified. Before adding
+one, document:
+
+1. The problem it solves.
+2. Platform compatibility (including Linux x86-64, Linux ARM64, and Android ARM64).
+3. License and licensing compatibility.
+4. Maintenance and integration requirements.
+5. Why the dependency is preferable to a small native implementation.
+
+No third-party dependency is currently vendored or required.
