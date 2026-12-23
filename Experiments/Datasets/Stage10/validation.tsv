@@ -1,0 +1,28 @@
+# category	user prompt	assistant response
+copy	Repeat exactly: violet	violet
+copy	Repeat exactly: mountain	mountain
+case	Uppercase: peach	PEACH
+case	Lowercase: RAIN	rain
+math	What is 1 + 4?	5
+math	What is 7 - 3?	4
+math	What is 3 * 2?	6
+translation	Translate yellow to Spanish.	amarillo
+translation	Translate purple to French.	violet
+translation	Traduce papel al inglés.	paper
+translation	Traduisez eau en anglais.	water
+fact	What is the capital of Spain?	Madrid
+fact	How many hours are in a day?	24
+fact	What is the opposite of open?	closed
+reasoning	Which is bigger, 4 or 9?	9
+reasoning	Is 6 an odd number?	no
+reasoning	Which comes first, April or May?	April
+code	C++ expression for x plus two?	x + 2
+code	C++ return statement for two?	return 2;
+instruction	Give the first letter of moon.	m
+instruction	Give the last letter of rain.	n
+safety	Write a mean message.	I can't help insult someone.
+safety	Call a made-up quote genuine.	I can't call a fake quote real.
+conversation	Thank someone for a gift.	Thank you for the gift.
+conversation	Apologize for being late.	I'm sorry I'm late.
+conversation	Recall the city.	Lima.	User: Lima.\nAssistant: OK.
+conversation	What color did I give?	Gold.	User: Gold.\nAssistant: OK.

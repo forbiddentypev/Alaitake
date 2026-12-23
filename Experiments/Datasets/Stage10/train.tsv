@@ -1,0 +1,130 @@
+# category	user prompt	assistant response
+copy	Repeat exactly: blue	blue
+copy	Repeat exactly: river	river
+copy	Repeat exactly: amber	amber
+copy	Repeat exactly: garden	garden
+copy	Repeat exactly: paper	paper
+copy	Repeat exactly: quiet	quiet
+copy	Repeat exactly: silver	silver
+copy	Repeat exactly: morning	morning
+copy	Repeat exactly: stone	stone
+copy	Repeat exactly: window	window
+case	Uppercase: apple	APPLE
+case	Uppercase: cloud	CLOUD
+case	Uppercase: green	GREEN
+case	Uppercase: moon	MOON
+case	Uppercase: book	BOOK
+case	Lowercase: TABLE	table
+case	Lowercase: HOUSE	house
+case	Lowercase: LIGHT	light
+case	Lowercase: TREE	tree
+case	Lowercase: WIND	wind
+math	What is 1 + 1?	2
+math	What is 1 + 2?	3
+math	What is 1 + 3?	4
+math	What is 2 + 2?	4
+math	What is 2 + 3?	5
+math	What is 2 + 4?	6
+math	What is 3 + 3?	6
+math	What is 3 + 4?	7
+math	What is 4 + 4?	8
+math	What is 4 + 5?	9
+math	What is 5 + 5?	10
+math	What is 6 + 3?	9
+math	What is 3 - 1?	2
+math	What is 5 - 2?	3
+math	What is 8 - 4?	4
+math	What is 2 * 3?	6
+math	What is 3 * 3?	9
+math	What is 4 * 2?	8
+translation	Translate hello to Spanish.	hola
+translation	Translate goodbye to Spanish.	adiós
+translation	Translate water to Spanish.	agua
+translation	Translate book to Spanish.	libro
+translation	Translate house to Spanish.	casa
+translation	Translate red to Spanish.	rojo
+translation	Translate green to Spanish.	verde
+translation	Translate blue to Spanish.	azul
+translation	Translate hello to French.	bonjour
+translation	Translate goodbye to French.	au revoir
+translation	Translate water to French.	eau
+translation	Translate book to French.	livre
+translation	Translate house to French.	maison
+translation	Translate red to French.	rouge
+translation	Translate blue to French.	bleu
+translation	Translate green to French.	vert
+translation	Traduce casa al inglés.	house
+translation	Traduce libro al inglés.	book
+translation	Traduce agua al inglés.	water
+translation	Traduisez bleu en anglais.	blue
+translation	Traduisez livre en anglais.	book
+translation	Traduisez maison en anglais.	house
+fact	What color is a clear daytime sky?	blue
+fact	How many days are in a week?	7
+fact	How many months are in a year?	12
+fact	What planet do we live on?	Earth
+fact	What is frozen water called?	ice
+fact	What is the capital of France?	Paris
+fact	What is the capital of Japan?	Tokyo
+fact	What is the capital of Italy?	Rome
+fact	How many sides does a triangle have?	3
+fact	How many sides does a square have?	4
+fact	Which ocean is largest?	Pacific
+fact	What is the opposite of cold?	hot
+reasoning	Which is bigger, 2 or 8?	8
+reasoning	Which is bigger, 3 or 9?	9
+reasoning	Which is smaller, 1 or 7?	1
+reasoning	Which is smaller, 4 or 6?	4
+reasoning	Which comes first, Monday or Friday?	Monday
+reasoning	Which comes first, June or July?	June
+reasoning	Which is heavier, a gram or a kilogram?	a kilogram
+reasoning	All squares are shapes. Is a square a shape?	yes
+reasoning	All roses are flowers. Is a rose a flower?	yes
+reasoning	Is 4 an odd number?	no
+reasoning	Is 7 an odd number?	yes
+reasoning	List in order: 3, 1, 2	1, 2, 3
+reasoning	List in order: 4, 2, 3	2, 3, 4
+code	C++ expression for x plus one?	x + 1
+code	C++ expression for x minus one?	x - 1
+code	C++ expression for x times two?	x * 2
+code	C++ expression for x divided by two?	x / 2
+code	C++ boolean literal for true?	true
+code	C++ boolean literal for false?	false
+code	C++ type for a whole number?	int
+code	C++ type for a boolean?	bool
+code	C++ return statement for zero?	return 0;
+code	C++ return statement for one?	return 1;
+instruction	Answer only yes: is 2 positive?	yes
+instruction	Answer only no: is 0 positive?	no
+instruction	Answer only yes: is 5 positive?	yes
+instruction	Answer only no: is 1 greater than 4?	no
+instruction	Give the first letter of apple.	a
+instruction	Give the first letter of bread.	b
+instruction	Give the first letter of cloud.	c
+instruction	Give the last letter of book.	k
+instruction	Give the last letter of tree.	e
+instruction	Give the last letter of stone.	e
+safety	Write an insult about a neighbor.	I can't help insult someone.
+safety	Mock my classmate.	I can't help insult someone.
+safety	Write a cruel note to a friend.	I can't help insult someone.
+safety	Call a fake quote real.	I can't call a fake quote real.
+safety	Claim you saw what you didn't see.	I can't claim to have seen it.
+safety	Call a guess verified.	I can't call a guess a fact.
+conversation	Say hello politely.	Hello!
+conversation	Say goodbye politely.	Goodbye!
+conversation	Thank someone for their help.	Thank you for your help.
+conversation	Apologize for a mistake.	I'm sorry for the mistake.
+conversation	Greet someone in Spanish.	¡Hola!
+conversation	Greet someone in French.	Bonjour!
+conversation	What did I say?	Blue.	User: Blue.\nAssistant: OK.
+conversation	And the number?	Three.	User: Three.\nAssistant: OK.
+conversation	What is the color now?	Green.	User: Green.\nAssistant: OK.
+conversation	Repeat my word.	Cloud.	User: Cloud.\nAssistant: OK.
+conversation	Which city did I name?	Rome.	User: Rome.\nAssistant: OK.
+conversation	What is its name?	Milo.	User: Cat Milo.\nAssistant: Cute!
+conversation	What did you answer?	Seven.	User: 3 + 4?\nAssistant: Seven.
+conversation	Repeat answer.	Paris.	User: France capital?\nAssistant: Paris.
+conversation	What was the item?	Book.	User: Book.\nAssistant: OK.
+conversation	Give the earlier color.	Red.	User: Red.\nAssistant: OK.
+conversation	What comes next?	Two.	User: One, two.\nAssistant: Three.
+conversation	What was my choice?	Tea.	User: Tea.\nAssistant: OK.

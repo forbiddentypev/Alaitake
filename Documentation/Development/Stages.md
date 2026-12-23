@@ -193,6 +193,12 @@ Expose Alaitake's capabilities through stable interfaces.
 
 Develop the first practical general-purpose Alaitake model.
 
+**Status**
+
+Instruction tuning and a small synthetic benchmark are implemented. The pilot
+does not yet satisfy the practical capability criteria. See the
+[Stage 10 pilot results](../../Experiments/Results/Stage10-pilot.md).
+
 **Work**
 - Expand and improve the training dataset.
 - Scale model architecture and training where resources permit.

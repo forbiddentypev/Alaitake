@@ -65,6 +65,11 @@ struct RunOptions {
     std::string metricsPath;
     std::string validationMetricsPath;
     std::string summaryPath;
+    std::string datasetName;
+    std::string datasetSource;
+    std::string datasetLicense;
+    std::string datasetVersion;
+    std::string datasetNotes;
 
     std::uint64_t seed = 20261223ULL;
     std::uint64_t shuffleSeed = 20261223ULL;
@@ -165,10 +170,18 @@ alaitake::DatasetProvenance FixtureProvenance() {
     };
 }
 
+alaitake::DatasetProvenance Provenance(const RunOptions& options) {
+    if (options.datasetName.empty()) return FixtureProvenance();
+    return {options.datasetName, options.datasetSource, options.datasetLicense,
+            options.datasetVersion, options.datasetNotes};
+}
+
 void PrintUsage(std::ostream& output) {
     output << "Usage:\n"
            << "  PretrainingTool train --corpus <path> --tokenizer <path>"
               " --checkpoint <path> [options]\n"
+           << "  Optional provenance: --dataset-name --dataset-source --dataset-license"
+              " --dataset-version --dataset-notes (each takes a value)\n"
            << "  PretrainingTool evaluate --checkpoint <path> --tokenizer <path>"
               " --corpus <path> [options]\n"
            << "  PretrainingTool generate --checkpoint <path> --tokenizer <path>"
@@ -191,6 +204,16 @@ bool ParseTrainOption(const std::string& flag,
         options.validationMetricsPath = value;
     } else if (flag == "--summary") {
         options.summaryPath = value;
+    } else if (flag == "--dataset-name") {
+        options.datasetName = value;
+    } else if (flag == "--dataset-source") {
+        options.datasetSource = value;
+    } else if (flag == "--dataset-license") {
+        options.datasetLicense = value;
+    } else if (flag == "--dataset-version") {
+        options.datasetVersion = value;
+    } else if (flag == "--dataset-notes") {
+        options.datasetNotes = value;
     } else if (flag == "--seed") {
         if (!ParseUnsigned(value, options.seed)) {
             return false;
@@ -588,7 +611,7 @@ int TrainCommand(const std::vector<std::string>& arguments) {
     }
 
     alaitake::Result<alaitake::TextDataset> datasetResult =
-        alaitake::TextDataset::Load(options.corpusPath, FixtureProvenance());
+        alaitake::TextDataset::Load(options.corpusPath, Provenance(options));
     if (!datasetResult) {
         std::cerr << "Error: " << datasetResult.Error().ToString() << "\n";
         return 1;
@@ -810,7 +833,13 @@ int TrainCommand(const std::vector<std::string>& arguments) {
                                          : trainer.History().front().loss;
     std::ostringstream summary;
     summary << std::setprecision(12);
-    summary << "seed=" << options.seed << '\n'
+    const auto provenance = Provenance(options);
+    summary << "dataset_name=" << provenance.name << '\n'
+            << "dataset_source=" << provenance.source << '\n'
+            << "dataset_license=" << provenance.license << '\n'
+            << "dataset_version=" << provenance.version << '\n'
+            << "dataset_notes=" << provenance.notes << '\n'
+            << "seed=" << options.seed << '\n'
             << "shuffle_seed=" << options.shuffleSeed << '\n'
             << "vocabulary_size=" << vocabularySize << '\n'
             << "tokenizer_merges=" << tokenizer.GetMerges().size() << '\n'

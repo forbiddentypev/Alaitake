@@ -8,23 +8,25 @@
 #include <cstdint>
 #include <initializer_list>
 #include <memory>
+#include <optional>
 #include <utility>
 
 namespace alaitake {
 namespace {
 
-std::size_t ReadTargetId(const Tensor& targets, std::size_t index) noexcept {
+std::int64_t ReadTargetId(const Tensor& targets, std::size_t index) noexcept {
     if (targets.IsTyped<std::int32_t>()) {
-        return static_cast<std::size_t>(
-            targets.Data<std::int32_t>()[index]);
+        return targets.Data<std::int32_t>()[index];
     }
-    return static_cast<std::size_t>(targets.Data<std::int64_t>()[index]);
+    return targets.Data<std::int64_t>()[index];
 }
 
 Status ValidateTargets(const Tensor& targets,
                        std::size_t batchSize,
                        std::size_t sequenceLength,
-                       std::size_t vocabularySize) {
+                       std::size_t vocabularySize,
+                       std::optional<std::int64_t> ignoredTarget,
+                       std::size_t& validCount) {
     if (!targets.IsTyped<std::int32_t>() &&
         !targets.IsTyped<std::int64_t>()) {
         return Status::Failure(
@@ -40,21 +42,18 @@ Status ValidateTargets(const Tensor& targets,
     }
     const std::size_t tokenCount = batchSize * sequenceLength;
     for (std::size_t index = 0; index < tokenCount; ++index) {
-        bool inRange = false;
-        if (targets.IsTyped<std::int32_t>()) {
-            const std::int32_t id = targets.Data<std::int32_t>()[index];
-            inRange = id >= 0 &&
-                      static_cast<std::uint64_t>(id) < vocabularySize;
-        } else {
-            const std::int64_t id = targets.Data<std::int64_t>()[index];
-            inRange = id >= 0 &&
-                      static_cast<std::uint64_t>(id) < vocabularySize;
-        }
-        if (!inRange) {
+        const std::int64_t id = ReadTargetId(targets, index);
+        if (ignoredTarget && id == *ignoredTarget) continue;
+        if (id < 0 || static_cast<std::uint64_t>(id) >= vocabularySize) {
             return Status::Failure(
                 ErrorCode::OutOfRange,
                 "Cross-entropy target token ID is outside the vocabulary");
         }
+        ++validCount;
+    }
+    if (validCount == 0U) {
+        return Status::Failure(ErrorCode::InvalidArgument,
+                               "Cross-entropy requires an active target");
     }
     return Status::Ok();
 }
@@ -64,7 +63,9 @@ Result<Tensor> CrossEntropyForwardTyped(const Tensor& logits,
                                         const Tensor& targets,
                                         std::size_t batchSize,
                                         std::size_t sequenceLength,
-                                        std::size_t vocabularySize) {
+                                        std::size_t vocabularySize,
+                                        std::optional<std::int64_t> ignoredTarget,
+                                        std::size_t validCount) {
     Result<TensorShape> scalarShape =
         TensorShape::Create(std::initializer_list<std::size_t>{});
     if (!scalarShape) {
@@ -80,6 +81,8 @@ Result<Tensor> CrossEntropyForwardTyped(const Tensor& logits,
     const std::size_t tokenCount = batchSize * sequenceLength;
     double totalLoss = 0.0;
     for (std::size_t token = 0; token < tokenCount; ++token) {
+        const std::int64_t id = ReadTargetId(targets, token);
+        if (ignoredTarget && id == *ignoredTarget) continue;
         const T* row = logitsData + token * vocabularySize;
         double maximum = static_cast<double>(row[0]);
         for (std::size_t tokenId = 1; tokenId < vocabularySize; ++tokenId) {
@@ -93,12 +96,12 @@ Result<Tensor> CrossEntropyForwardTyped(const Tensor& logits,
             exponentialSum +=
                 std::exp(static_cast<double>(row[tokenId]) - maximum);
         }
-        const std::size_t target = ReadTargetId(targets, token);
+        const std::size_t target = static_cast<std::size_t>(id);
         totalLoss += (maximum + std::log(exponentialSum)) -
                      static_cast<double>(row[target]);
     }
     output.Data<T>()[0] = static_cast<T>(
-        totalLoss / static_cast<double>(tokenCount));
+        totalLoss / static_cast<double>(validCount));
     return Result<Tensor>::Success(std::move(output));
 }
 
@@ -109,6 +112,8 @@ Status CrossEntropyBackwardTyped(const Tensor& gradient,
                                  std::size_t batchSize,
                                  std::size_t sequenceLength,
                                  std::size_t vocabularySize,
+                                 std::optional<std::int64_t> ignoredTarget,
+                                 std::size_t validCount,
                                  GraphNode* logitsNode,
                                  GradientMap& gradients) {
     Result<Tensor> logitsGradientResult =
@@ -121,9 +126,11 @@ Status CrossEntropyBackwardTyped(const Tensor& gradient,
     const T* logitsData = logits.Data<T>();
     T* gradientData = logitsGradient.Data<T>();
     const std::size_t tokenCount = batchSize * sequenceLength;
-    const double inverseTokenCount = 1.0 / static_cast<double>(tokenCount);
+    const double inverseTokenCount = 1.0 / static_cast<double>(validCount);
 
     for (std::size_t token = 0; token < tokenCount; ++token) {
+        const std::int64_t id = ReadTargetId(targets, token);
+        if (ignoredTarget && id == *ignoredTarget) continue;
         const T* row = logitsData + token * vocabularySize;
         T* rowGradient = gradientData + token * vocabularySize;
         double maximum = static_cast<double>(row[0]);
@@ -138,7 +145,7 @@ Status CrossEntropyBackwardTyped(const Tensor& gradient,
             exponentialSum +=
                 std::exp(static_cast<double>(row[tokenId]) - maximum);
         }
-        const std::size_t target = ReadTargetId(targets, token);
+        const std::size_t target = static_cast<std::size_t>(id);
         for (std::size_t tokenId = 0; tokenId < vocabularySize; ++tokenId) {
             const double probability =
                 std::exp(static_cast<double>(row[tokenId]) - maximum) /
@@ -155,7 +162,8 @@ Status CrossEntropyBackwardTyped(const Tensor& gradient,
 }  // namespace
 
 Result<Variable> CrossEntropyLoss(const Variable& logits,
-                                  const Tensor& targets) {
+                                  const Tensor& targets,
+                                  std::optional<std::int64_t> ignoredTarget) {
     GraphNode* logitsNode = AutodiffAccess::Node(logits);
     const Tensor& logitsValue = logitsNode->Value();
     if (!IsFloatingDataType(logitsValue.Type())) {
@@ -177,8 +185,9 @@ Result<Variable> CrossEntropyLoss(const Variable& logits,
             ErrorCode::InvalidArgument,
             "Cross-entropy logits dimensions must be greater than zero"));
     }
+    std::size_t validCount = 0U;
     const Status targetStatus = ValidateTargets(
-        targets, batchSize, sequenceLength, vocabularySize);
+        targets, batchSize, sequenceLength, vocabularySize, ignoredTarget, validCount);
     if (!targetStatus) {
         return Result<Variable>::Failure(targetStatus);
     }
@@ -187,10 +196,10 @@ Result<Variable> CrossEntropyLoss(const Variable& logits,
         logitsValue.Type() == DataType::Float32
             ? CrossEntropyForwardTyped<float>(
                   logitsValue, targets, batchSize, sequenceLength,
-                  vocabularySize)
+                  vocabularySize, ignoredTarget, validCount)
             : CrossEntropyForwardTyped<double>(
                   logitsValue, targets, batchSize, sequenceLength,
-                  vocabularySize);
+                  vocabularySize, ignoredTarget, validCount);
     if (!valueResult) {
         return Result<Variable>::Failure(valueResult.Error());
     }
@@ -200,18 +209,18 @@ Result<Variable> CrossEntropyLoss(const Variable& logits,
     Tensor targetsCopy = targets;
     BackwardFunction backward =
         [logitsShared, targetsCopy, batchSize, sequenceLength,
-         vocabularySize](const Tensor& gradient,
+         vocabularySize, ignoredTarget, validCount](const Tensor& gradient,
                          GradientMap& gradients) -> Status {
         if (gradient.IsTyped<float>()) {
             return CrossEntropyBackwardTyped<float>(
                 gradient, logitsShared->Value(), targetsCopy, batchSize,
-                sequenceLength, vocabularySize, logitsShared.get(),
+                sequenceLength, vocabularySize, ignoredTarget, validCount, logitsShared.get(),
                 gradients);
         }
         if (gradient.IsTyped<double>()) {
             return CrossEntropyBackwardTyped<double>(
                 gradient, logitsShared->Value(), targetsCopy, batchSize,
-                sequenceLength, vocabularySize, logitsShared.get(),
+                sequenceLength, vocabularySize, ignoredTarget, validCount, logitsShared.get(),
                 gradients);
         }
         return Status::Failure(

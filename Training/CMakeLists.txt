@@ -13,6 +13,10 @@ add_library(AlaitakeTraining STATIC
   Gradients/GradientClipping.h
   Gradients/GraphInternal.h
   Gradients/ModelOperations.cpp
+  InstructionTuning/InstructionDataset.cpp
+  InstructionTuning/InstructionDataset.h
+  InstructionTuning/InstructionTrainer.cpp
+  InstructionTuning/InstructionTrainer.h
   Optimization/AdamW.cpp
   Optimization/AdamW.h
   Optimization/LearningRateScheduler.cpp

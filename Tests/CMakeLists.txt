@@ -12,6 +12,7 @@ add_test(NAME CoreTests COMMAND AlaitakeCoreTests)
 
 add_executable(AlaitakeTrainingTests
   Training/TrainingPipelineTests.cpp
+  Training/InstructionTests.cpp
   Training/TrainingTests.cpp
   TestHarness.cpp
   TestHarness.h

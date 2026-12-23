@@ -25,3 +25,10 @@ add_executable(RuntimeTool
 
 target_include_directories(RuntimeTool PRIVATE "${PROJECT_SOURCE_DIR}")
 target_link_libraries(RuntimeTool PRIVATE AlaitakeRuntime AlaitakeBuildOptions)
+
+add_executable(InstructionTool InstructionTool.cpp)
+target_include_directories(InstructionTool PRIVATE "${PROJECT_SOURCE_DIR}")
+target_link_libraries(InstructionTool PRIVATE AlaitakeTraining AlaitakeAPI AlaitakeBuildOptions)
+
+add_executable(InstructionCorpusTool InstructionCorpusTool.cpp)
+target_link_libraries(InstructionCorpusTool PRIVATE AlaitakeBuildOptions)

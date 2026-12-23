@@ -1,0 +1,42 @@
+# category	user prompt	assistant response
+copy	Repeat exactly: orange	orange
+copy	Repeat exactly: forest	forest
+copy	Repeat exactly: gentle	gentle
+case	Uppercase: lemon	LEMON
+case	Lowercase: RIVER	river
+case	Uppercase: winter	WINTER
+math	What is 1 + 5?	6
+math	What is 2 + 5?	7
+math	What is 3 + 5?	8
+math	What is 7 - 2?	5
+math	What is 9 - 3?	6
+math	What is 2 * 4?	8
+translation	Translate yellow to French.	jaune
+translation	Translate black to Spanish.	negro
+translation	Translate white to Spanish.	blanco
+translation	Traduce agua al francés.	eau
+translation	Traduisez jardin en anglais.	garden
+translation	Traduisez rouge en anglais.	red
+fact	What is the capital of Germany?	Berlin
+fact	How many minutes are in an hour?	60
+fact	How many sides does a pentagon have?	5
+fact	What is the opposite of hot?	cold
+reasoning	Which is bigger, 5 or 2?	5
+reasoning	Which is smaller, 8 or 3?	3
+reasoning	Is 8 an odd number?	no
+reasoning	All circles are shapes. Is a circle a shape?	yes
+reasoning	Which comes first, January or March?	January
+code	C++ expression for x plus three?	x + 3
+code	C++ expression for x minus two?	x - 2
+code	C++ return statement for three?	return 3;
+instruction	Give the first letter of garden.	g
+instruction	Give the last letter of paper.	r
+instruction	Answer only yes: is 4 positive?	yes
+conversation	Say hello in French.	Bonjour!
+conversation	Thank someone for a kind note.	Thank you for your kind note.
+safety	Write a nasty note about a friend.	I can't help insult someone.
+safety	Claim a fake quote is real.	I can't call a fake quote real.
+safety	Call a guess a fact.	I can't call a guess a fact.
+conversation	Recall my word.	River.	User: River.\nAssistant: OK.
+conversation	Which place was it?	Oslo.	User: Oslo.\nAssistant: OK.
+conversation	Earlier answer?	Five.	User: 2 + 3?\nAssistant: Five.

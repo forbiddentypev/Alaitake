@@ -837,6 +837,22 @@ runs `AlaitakeModel::Forward`; Stage 08 adds the independent `AlaitakeRuntime`
 library and `RuntimeTool` for checkpoint loading, cached greedy/sampled
 generation, context/memory limits, and CPU performance measurement.
 
+### Instruction Tuning
+
+`Training/InstructionTuning/` builds batches from explicit user/assistant
+examples with optional prior turns. It masks prompt and right-padding targets
+in cross-entropy, including in the backward pass. Assistant tokens and the
+end-of-sequence token contribute to the objective. Training starts a new AdamW
+optimizer over the supplied Alaitake model parameters. Validation reports
+token-weighted loss and accuracy without updating parameters.
+
+`InstructionTool` loads an Alaitake checkpoint and its matching tokenizer,
+trains on a separate instruction dataset, saves a checkpoint, and evaluates
+generated answers on a held-out dataset through the Native API. `InstructionCorpusTool` expands
+original synthetic examples while excluding prompts in the validation and
+benchmark files. The Stage 10 experiment and its limitations are documented in
+`Documentation/Training/Stage10-Instructions.md`.
+
 ### Optimization
 
 Responsible for:
@@ -1313,6 +1329,9 @@ Current utilities:
 - `PretrainingTool` — native training, validation/next-token evaluation, and
   autoregressive text generation using the training pipeline, checkpoint
   restoration, and `AlaitakeModel` forward path.
+- `InstructionCorpusTool` and `InstructionTool` — deterministic synthetic
+  instruction data expansion, masked instruction tuning, and held-out
+  generation evaluation.
 
 Potential future responsibilities include vocabulary inspection, model metadata
 inspection, checkpoint inspection, model configuration validation, and benchmark
