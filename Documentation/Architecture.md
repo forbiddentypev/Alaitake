@@ -1,0 +1,1403 @@
+# Alaitake — System Architecture
+
+## 1. Project Overview
+
+Alaitake is an independently developed, general-purpose foundation language model implemented entirely in C++.
+
+Its architecture is divided into independent but interconnected subsystems.
+
+The primary objective is to maintain a strict separation between:
+
+- Model architecture.
+- Model training.
+- Model inference.
+- Model API.
+- User-facing applications.
+- Supporting infrastructure.
+
+The model must be usable independently of its applications.
+
+The Runtime must expose stable public interfaces so that external applications can interact with the model without depending on its internal implementation.
+
+The terminal application is the initial interface. Future graphical and audio interfaces must integrate without requiring changes to the fundamental model architecture.
+
+All project implementation must use C++.
+
+---
+
+# 2. Architectural Principles
+
+### 2.1 Modularity
+
+Every subsystem must have a clearly defined responsibility.
+
+Subsystems must expose appropriate interfaces and avoid unnecessary dependencies on internal implementations elsewhere.
+
+### 2.2 Model Independence
+
+The model must not depend on the CLI, desktop interface, HTTP server, or any particular application.
+
+### 2.3 Runtime Independence
+
+The Runtime must be capable of loading and executing a model independently of the user-facing applications.
+
+### 2.4 API-First Integration
+
+The model's capabilities must be exposed through a stable native C++ API and an HTTP API.
+
+### 2.5 Training and Inference Separation
+
+Training and inference share the model definition and parameter representation, but their execution responsibilities must remain separate.
+
+### 2.6 Cross-Platform Design
+
+The project must accommodate Linux x86-64 and ARM64 environments, including Android ARM64 through Termux.
+
+### 2.7 Resource Awareness
+
+Memory consumption, CPU performance, optional GPU acceleration, and model quantization must be considered throughout development.
+
+---
+
+# 3. Complete Project Structure
+
+```text
+Alaitake/
+│
+├── AGENTS.md
+├── CMakeLists.txt
+├── README.md
+│
+├── Documentation/
+│   ├── Architecture.md
+│   ├── Research/
+│   ├── API/
+│   ├── Model/
+│   ├── Training/
+│   ├── Runtime/
+│   ├── Development/
+│   └── Decisions/
+│
+├── Model/
+│   ├── CMakeLists.txt
+│   │
+│   ├── Tokenization/
+│   │   ├── Tokenizer.h
+│   │   ├── Tokenizer.cpp
+│   │   ├── Vocabulary.h
+│   │   ├── Vocabulary.cpp
+│   │   ├── Encoding.h
+│   │   ├── Encoding.cpp
+│   │   ├── Decoding.h
+│   │   └── Decoding.cpp
+│   │
+│   ├── Embeddings/
+│   │   ├── TokenEmbeddings.h
+│   │   ├── TokenEmbeddings.cpp
+│   │   ├── PositionalEmbeddings.h
+│   │   └── PositionalEmbeddings.cpp
+│   │
+│   ├── Transformer/
+│   │   ├── Attention/
+│   │   │   ├── SelfAttention.h
+│   │   │   ├── SelfAttention.cpp
+│   │   │   ├── MultiHeadAttention.h
+│   │   │   └── MultiHeadAttention.cpp
+│   │   │
+│   │   ├── FeedForward/
+│   │   │   ├── FeedForward.h
+│   │   │   └── FeedForward.cpp
+│   │   │
+│   │   ├── Normalization/
+│   │   │   ├── LayerNormalization.h
+│   │   │   └── LayerNormalization.cpp
+│   │   │
+│   │   ├── Residual/
+│   │   │   ├── ResidualConnection.h
+│   │   │   └── ResidualConnection.cpp
+│   │   │
+│   │   ├── TransformerBlock/
+│   │   │   ├── TransformerBlock.h
+│   │   │   └── TransformerBlock.cpp
+│   │   │
+│   │   └── TransformerStack/
+│   │       ├── TransformerStack.h
+│   │       └── TransformerStack.cpp
+│   │
+│   ├── Parameters/
+│   │   ├── Initialization/
+│   │   │   ├── ParameterInitializer.h
+│   │   │   └── ParameterInitializer.cpp
+│   │   │
+│   │   ├── Weights/
+│   │   │   ├── Weight.h
+│   │   │   └── Weight.cpp
+│   │   │
+│   │   └── Biases/
+│   │       ├── Bias.h
+│   │       └── Bias.cpp
+│   │
+│   ├── Output/
+│   │   ├── OutputProjection.h
+│   │   ├── OutputProjection.cpp
+│   │   ├── Logits.h
+│   │   ├── Logits.cpp
+│   │   ├── Probability.h
+│   │   └── Probability.cpp
+│   │
+│   ├── ModelConfig.h
+│   ├── ModelConfig.cpp
+│   ├── ModelFactory.h
+│   ├── ModelFactory.cpp
+│   ├── AlaitakeModel.h
+│   └── AlaitakeModel.cpp
+│
+├── Training/
+│   ├── CMakeLists.txt
+│   ├── DataPipeline/
+│   ├── Pretraining/
+│   ├── Optimization/
+│   ├── Gradients/
+│   ├── Distributed/
+│   ├── Validation/
+│   └── Checkpoints/
+│
+├── Runtime/
+│   ├── CMakeLists.txt
+│   ├── Core/
+│   ├── ModelLoader/
+│   ├── Inference/
+│   ├── Generation/
+│   ├── Quantization/
+│   ├── Memory/
+│   └── Serving/
+│
+├── API/
+│   ├── CMakeLists.txt
+│   ├── Native/
+│   ├── HTTP/
+│   ├── Streaming/
+│   ├── Serialization/
+│   ├── Compatibility/
+│   └── Include/
+│
+├── Applications/
+│   ├── CMakeLists.txt
+│   │
+│   ├── CLI/
+│   │   ├── CMakeLists.txt
+│   │   ├── Interface/
+│   │   ├── Rendering/
+│   │   ├── Commands/
+│   │   ├── Configuration/
+│   │   └── History/
+│   │
+│   └── Desktop/
+│       └── (Future)
+│
+├── Audio/
+│   ├── CMakeLists.txt
+│   ├── STT/
+│   ├── TTS/
+│   └── Processing/
+│
+├── Evaluation/
+│   ├── CMakeLists.txt
+│   ├── Benchmarks/
+│   ├── Language/
+│   ├── Reasoning/
+│   ├── Coding/
+│   └── Safety/
+│
+├── Sandbox/
+│   ├── CMakeLists.txt
+│   ├── SandboxApplication.h
+│   ├── SandboxApplication.cpp
+│   └── Main.cpp
+│
+├── SDK/
+│   ├── Cpp/
+│   └── Examples/
+│
+├── Tools/
+│
+├── Tests/
+│   ├── Model/
+│   ├── Training/
+│   ├── Runtime/
+│   ├── API/
+│   ├── Tokenization/
+│   └── Integration/
+│
+├── Experiments/
+│   ├── Configurations/
+│   ├── Results/
+│   └── Reports/
+│
+└── build/
+```
+
+The structure describes the intended architecture. Future subsystems must be introduced progressively rather than populated with empty placeholder implementations.
+
+---
+
+# 4. Model Subsystem
+
+Location: `Model/`
+
+## Purpose
+
+Contains the complete neural-network definition of Alaitake.
+
+This subsystem defines how text is represented, how information flows through the Transformer, how parameters are organized, and how the model produces output logits.
+
+It must not contain application-specific functionality, HTTP handling, terminal rendering, or training orchestration.
+
+## 4.1 Tokenization
+
+Location: `Model/Tokenization/`
+
+Responsible for converting text into numerical token IDs and reconstructing text from generated token IDs.
+
+### Tokenizer
+
+Files:
+- `Tokenizer.h`
+- `Tokenizer.cpp`
+
+Responsibilities:
+
+- Provide the main tokenization interface.
+- Coordinate encoding and decoding.
+- Manage vocabulary access.
+- Expose tokenization configuration.
+
+### Vocabulary
+
+Files:
+- `Vocabulary.h`
+- `Vocabulary.cpp`
+
+Responsibilities:
+
+- Store token entries.
+- Maintain token-to-ID mappings.
+- Maintain ID-to-token mappings.
+- Support vocabulary serialization and loading.
+- Handle special tokens.
+
+Vocabulary must remain independent of the encoding algorithm.
+
+### Encoding
+
+Files:
+- `Encoding.h`
+- `Encoding.cpp`
+
+Responsibilities:
+
+- Convert input text into tokens.
+- Convert tokens into numerical IDs.
+- Handle the selected tokenization algorithm.
+- Apply appropriate normalization and special-token rules.
+
+### Decoding
+
+Files:
+- `Decoding.h`
+- `Decoding.cpp`
+
+Responsibilities:
+
+- Convert token IDs into their corresponding tokens.
+- Reconstruct readable text.
+- Handle special tokens and decoding rules.
+
+## 4.2 Embeddings
+
+Location: `Model/Embeddings/`
+
+Responsible for transforming token IDs into numerical vector representations.
+
+### TokenEmbeddings
+
+Files:
+- `TokenEmbeddings.h`
+- `TokenEmbeddings.cpp`
+
+Responsibilities:
+
+- Maintain the token embedding parameters.
+- Map token IDs into embedding vectors.
+- Provide embedding lookup functionality.
+
+### PositionalEmbeddings
+
+Files:
+- `PositionalEmbeddings.h`
+- `PositionalEmbeddings.cpp`
+
+Responsibilities:
+
+- Provide positional information.
+- Represent token positions within sequences.
+- Support the selected positional encoding strategy.
+
+The architecture must allow the positional representation strategy to evolve without rewriting the entire Transformer.
+
+## 4.3 Transformer
+
+Location: `Model/Transformer/`
+
+Contains the primary neural-network computation.
+
+### Attention
+
+Files:
+- `SelfAttention.h/.cpp`
+- `MultiHeadAttention.h/.cpp`
+
+Responsibilities:
+
+- Calculate attention relationships.
+- Implement causal attention masking.
+- Calculate attention scores.
+- Produce contextualized representations.
+- Support configurable attention dimensions and heads.
+
+### FeedForward
+
+Files:
+- `FeedForward.h`
+- `FeedForward.cpp`
+
+Responsibilities:
+
+- Implement the feed-forward network.
+- Transform contextualized representations.
+- Support configurable hidden dimensions and activation functions.
+
+### Normalization
+
+Files:
+- `LayerNormalization.h`
+- `LayerNormalization.cpp`
+
+Responsibilities:
+
+- Implement the selected normalization operation.
+- Maintain any required learnable parameters.
+- Support the normalization configuration of the model.
+
+### Residual
+
+Files:
+- `ResidualConnection.h`
+- `ResidualConnection.cpp`
+
+Responsibilities:
+
+- Implement residual connections.
+- Preserve information between neural-network operations.
+- Support the selected Transformer block structure.
+
+### TransformerBlock
+
+Files:
+- `TransformerBlock.h`
+- `TransformerBlock.cpp`
+
+Responsibilities:
+
+- Compose attention, feed-forward, normalization, and residual operations.
+- Define the computation of one Transformer block.
+- Maintain the parameters belonging to its components.
+
+### TransformerStack
+
+Files:
+- `TransformerStack.h`
+- `TransformerStack.cpp`
+
+Responsibilities:
+
+- Organize repeated Transformer blocks.
+- Execute the blocks in sequence.
+- Maintain layer ordering.
+- Expose the final hidden representations.
+
+The number and dimensions of blocks must be determined by model configuration.
+
+## 4.4 Parameters
+
+Location: `Model/Parameters/`
+
+Responsible for parameter initialization and representation.
+
+Parameters are not an independent neural-network stage. They are numerical values owned by the components that use them.
+
+### Initialization
+
+Files:
+- `ParameterInitializer.h`
+- `ParameterInitializer.cpp`
+
+Responsibilities:
+
+- Initialize parameters from random distributions.
+- Implement selected initialization strategies.
+- Support reproducible initialization using explicit random seeds.
+
+### Weights
+
+Files:
+- `Weight.h`
+- `Weight.cpp`
+
+Responsibilities:
+
+- Represent weight tensors.
+- Provide appropriate parameter access.
+- Support serialization and restoration.
+
+### Biases
+
+Files:
+- `Bias.h`
+- `Bias.cpp`
+
+Responsibilities:
+
+- Represent bias tensors.
+- Provide parameter access and serialization.
+
+Training must update the actual parameters owned by model components.
+
+Avoid introducing duplicate parameter storage.
+
+## 4.5 Output
+
+Location: `Model/Output/`
+
+Responsible for transforming final hidden representations into next-token predictions.
+
+### OutputProjection
+
+Files:
+- `OutputProjection.h`
+- `OutputProjection.cpp`
+
+Responsibilities:
+
+- Project final hidden states into vocabulary-sized logits.
+- Support the selected output projection configuration.
+- Support weight tying if the architecture adopts it.
+
+### Logits
+
+Files:
+- `Logits.h`
+- `Logits.cpp`
+
+Responsibilities:
+
+- Represent vocabulary prediction scores.
+- Provide the output of the projection stage.
+- Preserve logits for training and generation.
+
+### Probability
+
+Files:
+- `Probability.h`
+- `Probability.cpp`
+
+Responsibilities:
+
+- Convert logits into probability distributions when required.
+- Implement numerically stable softmax.
+- Support probability-related processing.
+
+Do not calculate probabilities unnecessarily during training when the selected loss function can operate directly on logits.
+
+## 4.6 ModelConfig
+
+Files:
+- `ModelConfig.h`
+- `ModelConfig.cpp`
+
+Responsibilities:
+
+- Define vocabulary size.
+- Define embedding dimensions.
+- Define Transformer depth.
+- Define attention head count.
+- Define feed-forward dimensions.
+- Define context length.
+- Define positional encoding configuration.
+- Define relevant numerical and architectural settings.
+
+All configurable architecture dimensions must be centralized.
+
+## 4.7 ModelFactory
+
+Files:
+- `ModelFactory.h`
+- `ModelFactory.cpp`
+
+Responsibilities:
+
+- Construct model instances from configurations.
+- Coordinate component initialization.
+- Validate model configurations.
+- Support different model configurations and variants.
+
+## 4.8 AlaitakeModel
+
+Files:
+- `AlaitakeModel.h`
+- `AlaitakeModel.cpp`
+
+Responsibilities:
+
+- Represent the complete neural model.
+- Compose embeddings, Transformer stack, and output projection.
+- Define the complete forward pass.
+- Expose the model's parameter collection to authorized training and serialization systems.
+
+This is the primary model abstraction.
+
+---
+
+# 5. Training Subsystem
+
+Location: `Training/`
+
+## Purpose
+
+Implements the complete training process for independently developing Alaitake.
+
+Training must operate on the actual model parameters and use the same model definition used by inference.
+
+### DataPipeline
+
+Responsible for:
+
+- Dataset loading.
+- Data validation.
+- Text preprocessing.
+- Tokenization integration.
+- Sequence construction.
+- Batching.
+- Dataset partitioning.
+
+### Pretraining
+
+Responsible for:
+
+- Pretraining orchestration.
+- Training iterations.
+- Forward-pass execution.
+- Loss calculation.
+- Training progress.
+- Validation scheduling.
+
+The initial objective is autoregressive next-token prediction.
+
+### Optimization
+
+Responsible for:
+
+- Optimizer implementations.
+- Learning-rate scheduling.
+- Optimization configuration.
+- Parameter updates.
+
+### Gradients
+
+Responsible for:
+
+- Gradient representation.
+- Gradient accumulation.
+- Gradient propagation.
+- Gradient clipping.
+- Backpropagation support.
+
+The implementation must support correct gradient computation through the model's numerical operations.
+
+### Distributed
+
+Responsible for future distributed-training capabilities.
+
+Must not make distributed execution mandatory for local experiments.
+
+### Validation
+
+Responsible for:
+
+- Validation datasets.
+- Validation loss.
+- Training progress measurements.
+- Evaluation during pretraining.
+
+### Checkpoints
+
+Responsible for:
+
+- Saving model parameters.
+- Saving training state.
+- Restoring model parameters.
+- Restoring optimizer state.
+- Supporting resumable training.
+
+A checkpoint must contain enough metadata to identify the model configuration and training state.
+
+---
+
+# 6. Runtime Subsystem
+
+Location: `Runtime/`
+
+## Purpose
+
+Executes trained Alaitake models independently of training and applications.
+
+The Runtime is the primary execution environment for model inference.
+
+### Core
+
+Contains runtime interfaces, shared types, execution configuration, and common infrastructure.
+
+### ModelLoader
+
+Responsible for:
+
+- Loading model configurations.
+- Loading vocabulary data.
+- Loading model parameters.
+- Validating model compatibility.
+- Reporting loading errors.
+
+### Inference
+
+Responsible for:
+
+- Executing the model forward pass.
+- Preparing input tensors.
+- Managing inference execution.
+- Returning model outputs.
+
+### Generation
+
+Responsible for:
+
+- Autoregressive token generation.
+- Sampling strategies.
+- Temperature.
+- Top-k and top-p sampling.
+- Maximum generation length.
+- Stop-token handling.
+- Streaming generated tokens.
+
+Generation logic must remain separate from the Transformer implementation.
+
+### Quantization
+
+Responsible for future quantized model representations and inference support.
+
+Must preserve compatibility with the original model representation.
+
+### Memory
+
+Responsible for:
+
+- Runtime memory management.
+- Intermediate tensor allocation.
+- Memory-efficient execution.
+- Resource monitoring.
+- Appropriate memory limits.
+
+### Serving
+
+Responsible for exposing the Runtime as a service.
+
+It must support local and remote application access through the API subsystem.
+
+---
+
+# 7. API Subsystem
+
+Location: `API/`
+
+## Purpose
+
+Provides the official external interface for interacting with Alaitake.
+
+This subsystem is a fundamental architectural component, not an optional application feature.
+
+External applications must never need to include internal Transformer implementation headers to use Alaitake.
+
+The API must communicate with the Runtime through defined interfaces.
+
+## 7.1 Native API
+
+Location: `API/Native/`
+
+Provides the native C++ interface.
+
+Expected public interface:
+
+- Model loading.
+- Model unloading.
+- Text generation.
+- Conversational generation.
+- Streaming generation.
+- Tokenization.
+- Detokenization.
+- Model information.
+- Capability discovery.
+- Runtime status.
+
+The interface must be suitable for use by independently developed C++ applications.
+
+## 7.2 HTTP API
+
+Location: `API/HTTP/`
+
+Provides network-based access to Alaitake.
+
+Initial endpoint contract:
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/v1/health` | Runtime health |
+| GET | `/v1/models` | Available models |
+| GET | `/v1/models/{model_id}` | Model information |
+| GET | `/v1/capabilities` | Supported capabilities |
+| POST | `/v1/tokenize` | Tokenization |
+| POST | `/v1/detokenize` | Detokenization |
+| POST | `/v1/generate` | Text generation |
+| POST | `/v1/chat/completions` | Conversational generation |
+
+Streaming generation should support Server-Sent Events (SSE).
+
+The HTTP API must be versioned and documented.
+
+## 7.3 Streaming
+
+Location: `API/Streaming/`
+
+Responsible for:
+
+- Streaming generated tokens.
+- Event formatting.
+- Stream termination.
+- Error propagation.
+- Cancellation where supported.
+
+## 7.4 Serialization
+
+Location: `API/Serialization/`
+
+Responsible for:
+
+- Request serialization.
+- Response serialization.
+- Model and capability information serialization.
+- Consistent error representation.
+
+JSON is the initial HTTP API serialization format.
+
+## 7.5 Compatibility
+
+Location: `API/Compatibility/`
+
+Contains optional compatibility adapters for established API conventions.
+
+An OpenAI-compatible HTTP interface may be implemented here without replacing the native API.
+
+## 7.6 Public Include
+
+Location: `API/Include/`
+
+Contains stable public headers intended for external consumers.
+
+Public headers must not expose unnecessary internal implementation details.
+
+## API Design Requirements
+
+The API must:
+
+- Be independent of the CLI.
+- Be independent of the desktop UI.
+- Be usable without launching Sandbox.
+- Support local runtime access.
+- Support remote access through HTTP.
+- Expose consistent error handling.
+- Support streaming where implemented.
+- Have clear versioning rules.
+- Be documented and tested independently.
+
+The API is the official boundary between Alaitake and external software.
+
+---
+
+# 8. Applications Subsystem
+
+Location: `Applications/`
+
+## Purpose
+
+Contains user-facing applications that communicate with Alaitake through the public API.
+
+Applications must not implement their own copies of the model or inference engine.
+
+## 8.1 CLI
+
+Location: `Applications/CLI/`
+
+The first official user-facing application.
+
+It must provide a polished interactive terminal experience.
+
+### Interface
+
+Responsible for:
+
+- Interactive conversation layout.
+- Input handling.
+- Terminal resizing.
+- Keyboard interactions.
+- Session presentation.
+
+### Rendering
+
+Responsible for:
+
+- Markdown rendering.
+- Syntax highlighting.
+- Formatted responses.
+- Status indicators.
+- Streaming output presentation.
+
+### Commands
+
+Responsible for application commands such as:
+
+- `/help`
+- `/model`
+- `/clear`
+- `/history`
+- `/config`
+- `/exit`
+
+Commands must remain separate from model generation logic.
+
+### Configuration
+
+Responsible for:
+
+- Runtime endpoint.
+- Selected model.
+- Generation settings.
+- User preferences.
+- Terminal configuration.
+
+### History
+
+Responsible for:
+
+- Conversation persistence.
+- Loading previous conversations.
+- Session management.
+
+The CLI must consume Alaitake through the Native API or HTTP API, not through private model implementation classes.
+
+## 8.2 Desktop
+
+Location: `Applications/Desktop/`
+
+Future graphical application.
+
+It must consume the same public API and must not introduce a second inference implementation.
+
+---
+
+# 9. Audio Subsystem
+
+Location: `Audio/`
+
+## Purpose
+
+Provides future speech-related capabilities.
+
+Audio processing must remain independent of the original text-model implementation.
+
+### STT
+
+Responsible for future speech-to-text functionality.
+
+Expected capabilities:
+
+- Audio input.
+- Audio preprocessing.
+- Speech recognition.
+- Text transcription.
+
+### TTS
+
+Responsible for future text-to-speech functionality.
+
+Expected capabilities:
+
+- Text input.
+- Speech synthesis.
+- Audio output.
+- Voice configuration.
+
+### Processing
+
+Responsible for common audio infrastructure.
+
+Future audio API operations:
+
+- `POST /v1/audio/transcriptions`
+- `POST /v1/audio/speech`
+
+These capabilities must be introduced progressively.
+
+---
+
+# 10. Evaluation Subsystem
+
+Location: `Evaluation/`
+
+## Purpose
+
+Measures actual model performance and reliability.
+
+### Benchmarks
+
+Provides reusable evaluation infrastructure.
+
+### Language
+
+Evaluates language understanding and generation.
+
+### Reasoning
+
+Evaluates mathematical and logical reasoning capabilities.
+
+### Coding
+
+Evaluates programming-related capabilities.
+
+### Safety
+
+Evaluates model behaviour, instruction handling, and safety characteristics.
+
+Evaluation must use documented datasets and reproducible configurations.
+
+Do not report benchmark results that have not actually been measured.
+
+---
+
+# 11. Sandbox Subsystem
+
+Location: `Sandbox/`
+
+## Purpose
+
+Provides a standalone development application for testing the integrated Alaitake system.
+
+The Sandbox is the primary development and manual verification entry point.
+
+It must allow engineers to test the model and its supporting systems without relying on the CLI or external applications.
+
+### SandboxApplication.h
+
+Declares the Sandbox application class.
+
+Responsibilities:
+
+- Define application lifecycle interfaces.
+- Define initialization and shutdown.
+- Define the execution loop.
+- Coordinate Sandbox subsystems.
+
+### SandboxApplication.cpp
+
+Implements the Sandbox application.
+
+Responsibilities:
+
+- Initialize the required systems.
+- Load a configured model when available.
+- Initialize the Runtime.
+- Exercise the Native API.
+- Execute development tests.
+- Display diagnostic information.
+- Handle shutdown and errors.
+
+### Main.cpp
+
+Contains the application's entry point.
+
+Responsibilities:
+
+- Construct the Sandbox application.
+- Start application execution.
+- Handle top-level failures.
+- Return the appropriate process exit code.
+
+### Sandbox Requirements
+
+The Sandbox must support testing:
+
+- Model configuration.
+- Tokenizer and vocabulary.
+- Token encoding and decoding.
+- Parameter initialization.
+- Model construction.
+- Forward-pass execution.
+- Output projection.
+- Text generation.
+- Model loading.
+- Native API operations.
+- HTTP API integration where configured.
+
+It must support lightweight tests that do not require a fully trained model.
+
+A model-dependent test must clearly distinguish between a missing model checkpoint and a model execution failure.
+
+The Sandbox must not become a second implementation of the model or Runtime.
+
+---
+
+# 12. SDK Subsystem
+
+Location: `SDK/`
+
+## Purpose
+
+Provides reusable development interfaces and integration examples for external C++ applications.
+
+### Cpp
+
+Contains the supported C++ SDK interface and usage helpers.
+
+### Examples
+
+Contains minimal, working examples demonstrating:
+
+- Connecting to a local Runtime.
+- Connecting to a remote HTTP endpoint.
+- Loading model information.
+- Sending conversational requests.
+- Receiving streaming responses.
+
+The SDK must use the official API contract.
+
+---
+
+# 13. Tools Subsystem
+
+Location: `Tools/`
+
+Contains supporting native C++ development utilities.
+
+Potential responsibilities include:
+
+- Vocabulary inspection.
+- Dataset inspection.
+- Model metadata inspection.
+- Checkpoint inspection.
+- Model configuration validation.
+- Benchmark utilities.
+
+Tools must not become a dumping ground for unrelated functionality.
+
+---
+
+# 14. Tests Subsystem
+
+Location: `Tests/`
+
+Contains automated tests for individual subsystems and their integration.
+
+Tests must be organized according to the subsystem they validate.
+
+Required testing areas:
+
+- Model construction.
+- Tokenizer correctness.
+- Vocabulary integrity.
+- Embedding operations.
+- Attention calculations.
+- Transformer block execution.
+- Parameter initialization.
+- Forward-pass correctness.
+- Gradient calculations.
+- Training operations.
+- Checkpoint serialization.
+- Runtime inference.
+- API contracts.
+- Generation behaviour.
+- Integration between subsystems.
+
+Tests must use small configurations wherever possible.
+
+Full-scale training must never be required to run the ordinary test suite.
+
+---
+
+# 15. Experiments Subsystem
+
+Location: `Experiments/`
+
+Contains reproducible research experiments.
+
+### Configurations
+
+Stores experiment configurations.
+
+### Results
+
+Stores machine-readable experiment results and measurements.
+
+### Reports
+
+Stores summaries and research findings.
+
+Experiments must identify:
+
+- Model configuration.
+- Dataset version.
+- Random seed.
+- Training configuration.
+- Software version.
+- Evaluation results.
+
+Experiments must not silently overwrite previous results.
+
+---
+
+# 16. Dependency and Communication Architecture
+
+The intended dependency direction is:
+
+```text
+Applications ───────┐
+SDK ────────────────┤
+Sandbox ────────────┤
+                    ▼
+                    API
+                    │
+                    ▼
+                 Runtime
+                    │
+                    ▼
+                   Model
+
+Training ──────────► Model
+    │
+    └──────────────► Parameters
+
+Evaluation ────────► Model / Runtime / API
+
+Audio ────────────► API / Runtime
+```
+
+The diagram describes logical integration, not permission for arbitrary direct dependencies.
+
+Subsystems must communicate through deliberate public interfaces.
+
+In particular:
+
+- Applications communicate through API.
+- API communicates through Runtime.
+- Runtime executes Model.
+- Training operates on Model and its parameters.
+- Evaluation uses the appropriate public model, runtime, or API interfaces.
+- Audio capabilities are exposed through future API extensions.
+- Sandbox integrates components for development and testing.
+
+Avoid circular dependencies.
+
+---
+
+# 17. Build System
+
+The root `CMakeLists.txt` is responsible for configuring the project and coordinating its build targets.
+
+The project must be organized into logical CMake targets.
+
+Expected build outputs:
+
+- Core model library.
+- Training library.
+- Runtime library.
+- API library and server executable where applicable.
+- CLI executable.
+- Sandbox executable.
+- Automated test executables.
+
+The Sandbox executable must be generated at:
+
+```text
+build/bin/Sandbox
+```
+
+The intended build commands are:
+
+```bash
+cmake -S . -B build
+
+cmake --build build -j
+
+./build/bin/Sandbox
+```
+
+The build configuration must support Debug and Release configurations.
+
+Platform-specific settings must be isolated appropriately.
+
+Do not make optional future subsystems mandatory build dependencies.
+
+---
+
+# 18. Implementation Order
+
+The project must be developed incrementally.
+
+## Phase 1 — Project Foundation
+
+- Root CMake configuration.
+- Directory organization.
+- Core shared types.
+- Initial model configuration.
+- Sandbox application.
+- Automated testing foundation.
+
+## Phase 2 — Tokenization
+
+- Vocabulary.
+- Tokenizer.
+- Encoding.
+- Decoding.
+- Serialization.
+- Tokenization tests.
+
+## Phase 3 — Numerical and Model Foundation
+
+- Tensor and numerical operations.
+- Parameter representation.
+- Parameter initialization.
+- Embeddings.
+- Attention.
+- Feed-forward networks.
+- Normalization.
+- Residual connections.
+- Transformer blocks.
+- Transformer stack.
+- Output projection.
+
+## Phase 4 — Complete Model
+
+- AlaitakeModel.
+- ModelFactory.
+- Forward pass.
+- Model validation.
+- Integrated model tests.
+
+## Phase 5 — Training
+
+- Data pipeline.
+- Gradient computation.
+- Loss calculation.
+- Optimization.
+- Pretraining.
+- Checkpointing.
+- Validation.
+
+## Phase 6 — Runtime and Generation
+
+- Model loading.
+- Inference.
+- Autoregressive generation.
+- Sampling.
+- Quantization groundwork.
+- Resource management.
+
+## Phase 7 — API
+
+- Native API.
+- HTTP API.
+- Streaming.
+- Serialization.
+- API documentation.
+- API integration tests.
+
+## Phase 8 — CLI
+
+- Terminal interface.
+- Conversation management.
+- Rendering.
+- Commands.
+- Configuration.
+- Runtime integration.
+
+## Phase 9 — Evaluation and Expansion
+
+- Benchmarks.
+- Performance improvements.
+- SDK.
+- Cross-platform validation.
+- Future audio and desktop capabilities.
+
+This order is a development guide, not permission to implement incomplete future systems prematurely.
+
+---
+
+# 19. Definition of Completion
+
+A subsystem is complete only when:
+
+1. Its responsibilities are implemented.
+2. Its public interface is defined.
+3. Its dependencies are appropriate.
+4. Its implementation compiles.
+5. Its relevant tests pass.
+6. Its integration works.
+7. Its documentation reflects its actual implementation.
+
+The repository must always represent the real state of the project.
+
+Do not create empty folders and claim the architecture is implemented.
+
+Do not expose API endpoints that return fabricated model responses.
+
+Do not claim training functionality exists when only forward inference is implemented.
+
+Do not describe an untrained model as an intelligent general-purpose assistant.
+
+---
+
+# 20. Final Architectural Objective
+
+Alaitake must be developed as a complete, modular, native C++ foundation-model system.
+
+Its Model defines the neural network.
+
+Its Training subsystem develops the learned parameters.
+
+Its Runtime executes the trained model.
+
+Its API exposes the model's capabilities to external software.
+
+Its Applications provide user interfaces.
+
+Its Sandbox provides an integrated development and testing environment.
+
+Every subsystem must have a clear purpose, a defined interface, and a verifiable implementation.
+
+**The objective is not simply to make Alaitake run. The objective is to build Alaitake correctly, from the model architecture to the external API.**
