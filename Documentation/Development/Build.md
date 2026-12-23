@@ -44,7 +44,9 @@ cmake --build build -j
 - Executables: `build/bin/`
 - Libraries: `build/lib/`
 
-The Sandbox executable is produced at `build/bin/Sandbox`.
+The Sandbox executable is produced at `build/bin/Sandbox`. Native development
+tools are produced in the same directory: `TokenizerTool`, `DatasetTool`, and
+`PretrainingTool`.
 
 ## Running Sandbox
 
@@ -117,15 +119,29 @@ The Stage 06 training pipeline is implemented in `Training/` and links against
   train/validation splits, sequence windows, and reproducible epoch shuffling
   and batching.
 - `Training/Pretraining/` provides the model-bound `DifferentiableModel`,
-  next-token `CrossEntropyLoss`, and `Trainer` orchestration.
-- `Training/Validation/` records and formats training metrics.
+  next-token `CrossEntropyLoss`, and `Trainer` orchestration, including bounded
+  incremental stepping through `Trainer::TrainSteps`.
+- `Training/Validation/` records and formats training metrics and evaluates
+  inference next-token prediction loss and top-1 accuracy.
 - `Training/Checkpoints/` provides versioned, checksummed, atomic checkpoints
-  containing model configuration, parameters, AdamW state, and global step.
+  containing model configuration, parameters, AdamW state, and global step, plus
+  `Checkpoint::RestoreModel` for loading an inference `AlaitakeModel`.
 
 Raw corpora and checkpoint artifacts are intentionally not stored in Git.
-Automated tests use small self-authored fixtures; Stage 07 will introduce a
-documented corpus. Design details are recorded in
-`Documentation/Decisions/0005-Training-Pipeline.md`.
+Stage 07 adds the deterministic native `DatasetTool` and `PretrainingTool`
+utilities:
+
+```bash
+./build/bin/DatasetTool generate --output /tmp/opencode/alaitake-stage07/alaitake-0/corpus.txt --seed 20261223
+./build/bin/DatasetTool inspect /tmp/opencode/alaitake-stage07/alaitake-0/corpus.txt
+./build/bin/PretrainingTool --help
+```
+
+The recorded Alaitake-0 dataset, model configuration, training run, evaluation,
+and limitations are documented in `Documentation/Training/Alaitake-0.md` and
+`Experiments/Reports/Alaitake-0.md`. Design details are recorded in
+`Documentation/Decisions/0005-Training-Pipeline.md` and
+`Documentation/Decisions/0006-First-Trained-Model.md`.
 
 ## Tokenization and Vocabulary
 

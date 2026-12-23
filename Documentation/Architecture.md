@@ -799,10 +799,16 @@ Responsibilities:
 (sequence length within context length and token IDs within vocabulary),
 computes validation loss over all validation batches, and resumes from a
 checkpoint through `Trainer::Resume`, restoring model parameters, AdamW state,
-and the global step. Resume uses the caller-supplied schedule and data pipeline
-and the checkpoint's optimizer configuration.
+and the global step. `Trainer::TrainSteps` runs a bounded number of additional
+steps up to `config.totalSteps` so callers can perform periodic validation
+without resetting trainer state. Resume uses the caller-supplied schedule and
+data pipeline and the checkpoint's optimizer configuration.
 
-The initial objective is autoregressive next-token prediction.
+The initial objective is autoregressive next-token prediction. Stage 07 trains
+Alaitake-0 from random initialization with this pipeline and documents the
+measured results in `Documentation/Training/Alaitake-0.md`. The inference path
+restores an independent `AlaitakeModel` through `Checkpoint::RestoreModel` and
+runs `AlaitakeModel::Forward`; the independent Runtime remains Stage 08.
 
 ### Optimization
 
@@ -854,6 +860,9 @@ Responsibilities:
 - Training observers receive metrics after every completed step.
 - `Trainer::EvaluateValidationLoss` computes token-weighted mean validation loss
   over all validation batches without modifying parameters.
+- `NextTokenEvaluation` computes validation loss and top-1 next-token accuracy
+  through `AlaitakeModel::Forward` and the inference logits path, without an
+  autograd graph, for evaluation of restored checkpoints.
 
 ### Checkpoints
 
@@ -870,6 +879,8 @@ Responsibilities:
   moments, and step-count consistency on load and save.
 - Atomic replacement through a temporary file in the destination directory.
 - Support exact resumable training and Float32/Float64 model configurations.
+- `RestoreModel` validates a checkpoint and restores its configuration and
+  parameter tensors into an independent `AlaitakeModel` for inference.
 
 ---
 
@@ -1325,16 +1336,19 @@ Location: `Tools/`
 
 Contains supporting native C++ development utilities.
 
-Potential responsibilities include:
+Current utilities:
 
-- Vocabulary inspection.
-- Dataset inspection.
-- Model metadata inspection.
-- Checkpoint inspection.
-- Model configuration validation.
-- Benchmark utilities.
+- `TokenizerTool` — deterministic BPE tokenizer training, inspection, encode,
+  and decode.
+- `DatasetTool` — deterministic Alaitake-0 synthetic corpus generation and
+  inspection.
+- `PretrainingTool` — native training, validation/next-token evaluation, and
+  autoregressive text generation using the training pipeline, checkpoint
+  restoration, and `AlaitakeModel` forward path.
 
-Tools must not become a dumping ground for unrelated functionality.
+Potential future responsibilities include vocabulary inspection, model metadata
+inspection, checkpoint inspection, model configuration validation, and benchmark
+utilities. Tools must not become a dumping ground for unrelated functionality.
 
 ---
 
@@ -1497,8 +1511,8 @@ The current build configuration:
 - Provides the `AlaitakeCore`, `AlaitakeModel`, and `AlaitakeTraining` static
   libraries and enforces project warnings through the `AlaitakeBuildOptions`
   interface target.
-- Provides the `Sandbox` and `TokenizerTool` executables and automated test
-  executables.
+- Provides the `Sandbox`, `TokenizerTool`, `DatasetTool`, and
+  `PretrainingTool` executables and automated test executables.
 - Reserves interface targets `AlaitakeRuntime`, `AlaitakeAPI`, `AlaitakeAudio`,
   `AlaitakeEvaluation`, and `AlaitakeSDK` until their implementations are
   introduced.

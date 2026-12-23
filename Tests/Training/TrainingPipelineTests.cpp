@@ -18,6 +18,7 @@
 #include "Training/Pretraining/CrossEntropyLoss.h"
 #include "Training/Pretraining/DifferentiableModel.h"
 #include "Training/Pretraining/Trainer.h"
+#include "Training/Validation/NextTokenEvaluation.h"
 #include "Training/Validation/TrainingMetrics.h"
 
 #include <cmath>
@@ -1312,6 +1313,97 @@ ALAITAKE_TEST_CASE(TrainerTrainsSmallModelAndReportsMetrics) {
     ALAITAKE_EXPECT_EQ(trainedLogits.SequenceLength(), std::size_t{8});
     ALAITAKE_EXPECT_EQ(trainedLogits.VocabularySize(),
                        alaitake::ByteLevelBaseVocabularySize);
+}
+
+ALAITAKE_TEST_CASE(TrainerTrainStepsAndNextTokenEvaluationUseInferenceModel) {
+    const alaitake::TextDataset dataset = MakeTrainingDataset();
+    const alaitake::Tokenizer tokenizer = MakeTrainingTokenizer();
+    const alaitake::DataPipelineConfig dataConfig = TrainingDataConfig();
+    alaitake::Trainer trainer = RequireResult(alaitake::Trainer::Create(
+        RequireResult(
+            alaitake::ModelFactory::Create(TrainingModelConfig(), 71)),
+        MakeTrainingPipeline(dataset, tokenizer, dataConfig),
+        TrainingConfigFor(8)));
+
+    ALAITAKE_EXPECT_EQ(trainer.TrainSteps(0).Code(),
+                       alaitake::ErrorCode::InvalidArgument);
+    ALAITAKE_EXPECT_EQ(trainer.TrainSteps(9).Code(),
+                       alaitake::ErrorCode::InvalidArgument);
+    RequireOk(trainer.TrainSteps(3));
+    ALAITAKE_EXPECT_EQ(trainer.GlobalStep(), std::size_t{3});
+    ALAITAKE_EXPECT_EQ(trainer.History().size(), std::size_t{3});
+    RequireOk(trainer.TrainSteps(5));
+    ALAITAKE_EXPECT_EQ(trainer.GlobalStep(), std::size_t{8});
+    ALAITAKE_EXPECT_EQ(trainer.History().size(), std::size_t{8});
+    ALAITAKE_EXPECT_EQ(trainer.TrainSteps(1).Code(),
+                       alaitake::ErrorCode::InvalidArgument);
+
+    const double trainerValidationLoss =
+        RequireResult(trainer.EvaluateValidationLoss());
+    const alaitake::NextTokenEvaluation evaluation =
+        RequireResult(alaitake::EvaluateNextTokenPrediction(
+            trainer.Model(), trainer.Data()));
+    ALAITAKE_EXPECT_NEAR(evaluation.loss, trainerValidationLoss, 1.0e-12);
+    ALAITAKE_EXPECT_TRUE(evaluation.accuracy >= 0.0);
+    ALAITAKE_EXPECT_TRUE(evaluation.accuracy <= 1.0);
+    ALAITAKE_EXPECT_TRUE(evaluation.tokenCount > 0U);
+    ALAITAKE_EXPECT_EQ(evaluation.batchCount,
+                       trainer.Data().ValidationBatchCount());
+
+    TemporaryFile checkpointFile("alaitake-stage07-restore.ckpt");
+    RequireOk(trainer.SaveCheckpoint(checkpointFile.Path()));
+    const alaitake::Checkpoint checkpoint =
+        RequireResult(alaitake::Checkpoint::Load(checkpointFile.Path()));
+    alaitake::AlaitakeModel restored =
+        RequireResult(checkpoint.RestoreModel());
+    ALAITAKE_EXPECT_EQ(restored.Configuration().vocabularySize,
+                       trainer.Model().Configuration().vocabularySize);
+    ALAITAKE_EXPECT_EQ(restored.Configuration().embeddingDimension,
+                       trainer.Model().Configuration().embeddingDimension);
+    ALAITAKE_EXPECT_EQ(restored.Configuration().transformerLayers,
+                       trainer.Model().Configuration().transformerLayers);
+    ALAITAKE_EXPECT_EQ(restored.Configuration().attentionHeadCount,
+                       trainer.Model().Configuration().attentionHeadCount);
+    ALAITAKE_EXPECT_EQ(restored.Configuration().feedForwardDimension,
+                       trainer.Model().Configuration().feedForwardDimension);
+    ALAITAKE_EXPECT_EQ(restored.Configuration().contextLength,
+                       trainer.Model().Configuration().contextLength);
+    const std::vector<const alaitake::Tensor*> originalParameters =
+        trainer.Model().ParameterTensors();
+    const std::vector<const alaitake::Tensor*> restoredParameters =
+        restored.ParameterTensors();
+    ALAITAKE_EXPECT_EQ(restoredParameters.size(),
+                       originalParameters.size());
+    for (std::size_t index = 0; index < originalParameters.size();
+         ++index) {
+        EXPECT_TENSORS_NEAR(*restoredParameters[index],
+                            *originalParameters[index], 1.0e-12,
+                            "restored model parameter");
+    }
+
+    const alaitake::SequenceBatch batch =
+        RequireResult(trainer.Data().ValidationBatch(0));
+    const alaitake::Logits originalLogits =
+        RequireResult(trainer.Model().Forward(batch.inputs));
+    const alaitake::Logits restoredLogits =
+        RequireResult(restored.Forward(batch.inputs));
+    EXPECT_TENSORS_NEAR(restoredLogits.Values(), originalLogits.Values(),
+                        1.0e-12, "restored model inference logits");
+    const alaitake::NextTokenEvaluation restoredEvaluation =
+        RequireResult(alaitake::EvaluateNextTokenPrediction(
+            restored, trainer.Data()));
+    ALAITAKE_EXPECT_NEAR(restoredEvaluation.loss, evaluation.loss, 1.0e-12);
+    ALAITAKE_EXPECT_NEAR(restoredEvaluation.accuracy, evaluation.accuracy,
+                         1.0e-12);
+    ALAITAKE_EXPECT_EQ(restoredEvaluation.tokenCount, evaluation.tokenCount);
+
+    alaitake::DataPipelineConfig noValidation = dataConfig;
+    noValidation.validationFraction = 0.0;
+    const alaitake::DataPipeline validationFree =
+        MakeTrainingPipeline(dataset, tokenizer, noValidation);
+    EXPECT_RESULT_CODE(
+        alaitake::EvaluateNextTokenPrediction(restored, validationFree),
+        alaitake::ErrorCode::InvalidArgument);
 }
 
 ALAITAKE_TEST_CASE(TrainerGradientClippingValidationAndConfigurationErrors) {

@@ -113,6 +113,8 @@ only the C++ standard library.
   training configuration and data to reproduce a run exactly.
 - The cost of binding model parameters is small, and the eager graph keeps
   operations explicit and testable on CPU.
-- Stage 06 validates the pipeline on a small self-authored fixture; it does not
-  claim a trained general-purpose model. Stage 07 will address a documented
-  corpus and trained model evaluation.
+- Stage 06 validated the pipeline on a small self-authored fixture. Stage 07
+  introduced the documented CC0-1.0 Alaitake-0 corpus, native dataset and
+  pretraining tools, and measured training/evaluation results; see
+  `Documentation/Decisions/0006-First-Trained-Model.md` and
+  `Documentation/Training/Alaitake-0.md`.

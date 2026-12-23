@@ -4,3 +4,17 @@ add_executable(TokenizerTool
 
 target_include_directories(TokenizerTool PRIVATE "${PROJECT_SOURCE_DIR}")
 target_link_libraries(TokenizerTool PRIVATE AlaitakeModel AlaitakeCore AlaitakeBuildOptions)
+
+add_executable(DatasetTool
+  DatasetTool.cpp
+)
+
+target_include_directories(DatasetTool PRIVATE "${PROJECT_SOURCE_DIR}")
+target_link_libraries(DatasetTool PRIVATE AlaitakeTraining AlaitakeCore AlaitakeBuildOptions)
+
+add_executable(PretrainingTool
+  PretrainingTool.cpp
+)
+
+target_include_directories(PretrainingTool PRIVATE "${PROJECT_SOURCE_DIR}")
+target_link_libraries(PretrainingTool PRIVATE AlaitakeTraining AlaitakeModel AlaitakeCore AlaitakeBuildOptions)

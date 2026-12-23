@@ -1,6 +1,7 @@
 #include "Training/Checkpoints/Checkpoint.h"
 
 #include "Core/Numerical/TensorShape.h"
+#include "Model/ModelFactory.h"
 
 #include <bit>
 #include <cmath>
@@ -918,6 +919,44 @@ Result<Checkpoint> Checkpoint::Load(const std::string& path) {
         return Result<Checkpoint>::Failure(validation);
     }
     return Result<Checkpoint>::Success(std::move(checkpoint));
+}
+
+Result<AlaitakeModel> Checkpoint::RestoreModel() const {
+    const Status validation = ValidateCheckpoint(*this);
+    if (!validation) {
+        return Result<AlaitakeModel>::Failure(validation);
+    }
+    Result<AlaitakeModel> modelResult =
+        ModelFactory::Create(modelConfig, 0U);
+    if (!modelResult) {
+        return Result<AlaitakeModel>::Failure(modelResult.Error());
+    }
+    AlaitakeModel model = std::move(modelResult).Value();
+    std::vector<Tensor*> modelParameters = model.MutableParameterTensors();
+    if (modelParameters.size() != parameters.size()) {
+        return Result<AlaitakeModel>::Failure(Status::Failure(
+            ErrorCode::InternalError,
+            "Restored model parameter count does not match the checkpoint"));
+    }
+    for (std::size_t index = 0; index < modelParameters.size(); ++index) {
+        if (modelParameters[index] == nullptr) {
+            return Result<AlaitakeModel>::Failure(Status::Failure(
+                ErrorCode::InternalError,
+                "Model returned a null parameter tensor"));
+        }
+        const Tensor& source = parameters[index];
+        Tensor& destination = *modelParameters[index];
+        if (source.Type() != destination.Type() ||
+            !(source.Shape() == destination.Shape())) {
+            return Result<AlaitakeModel>::Failure(Status::Failure(
+                ErrorCode::InternalError,
+                "Restored model parameter layout does not match the checkpoint"));
+        }
+    }
+    for (std::size_t index = 0; index < modelParameters.size(); ++index) {
+        *modelParameters[index] = parameters[index];
+    }
+    return Result<AlaitakeModel>::Success(std::move(model));
 }
 
 }  // namespace alaitake

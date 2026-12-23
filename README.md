@@ -5,7 +5,7 @@ implemented in C++.
 
 ## Status
 
-**Stage 06 — Model Training Pipeline.**
+**Stage 07 — First Trained Model: Alaitake-0.**
 
 The repository currently provides a buildable C++20/CMake baseline with:
 
@@ -30,12 +30,23 @@ The repository currently provides a buildable C++20/CMake baseline with:
   provenance/license/quality policies, tokenization-aware train/validation
   splitting and windowing, deterministic shuffled batching, cross-entropy loss
   over the actual model parameters, metrics logging, versioned checksummed
-  checkpoints, and exact training resumption.
+  checkpoints, exact training resumption, and checkpoint-to-model restoration.
+- A first trained proof-of-concept model, **Alaitake-0**: an 84,544-parameter
+  decoder-only Transformer initialized from random parameters and trained on a
+  deterministic, self-authored CC0-1.0 synthetic corpus. Validation loss fell
+  from 5.9543 to 1.9301; evaluation through the restored checkpoint and
+  inference forward path reached 63.79% top-1 next-token accuracy. Native
+  `DatasetTool` and `PretrainingTool` utilities provide dataset generation,
+  training, evaluation, and text generation. See
+  `Documentation/Training/Alaitake-0.md` for measurements and limitations.
 - A diagnostic `Sandbox` executable.
 - Automated tests registered with CTest.
 
 Runtime, API, CLI, SDK, Audio, and Evaluation subsystems are not implemented yet.
 See `Documentation/Development/Stages.md` for the roadmap.
+
+Alaitake-0 is an architectural proof of concept, not a general-purpose
+assistant.
 
 ## Build and Run
 
@@ -59,6 +70,9 @@ dependency policy.
 - `Documentation/Decisions/0003-Tokenization-and-Vocabulary.md` — tokenization foundation decision
 - `Documentation/Decisions/0004-Model-Architecture.md` — core model architecture decision
 - `Documentation/Decisions/0005-Training-Pipeline.md` — training pipeline decision
+- `Documentation/Decisions/0006-First-Trained-Model.md` — first trained model decision
+- `Documentation/Training/Alaitake-0.md` — Alaitake-0 dataset, training results, and limitations
+- `Experiments/Reports/Alaitake-0.md` — Alaitake-0 experiment report
 - `AGENTS.md` — development instructions
 
 ## License

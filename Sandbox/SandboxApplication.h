@@ -5,7 +5,7 @@
 namespace alaitake {
 
 // Standalone development application used to verify the integrated system.
-// At Stage 01 it reports platform diagnostics and exercises Core facilities.
+// Reports platform diagnostics and the current subsystem readiness status.
 class SandboxApplication {
 public:
     SandboxApplication();

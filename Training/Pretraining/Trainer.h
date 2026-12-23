@@ -45,6 +45,8 @@ public:
 
     // Runs optimization steps until config.totalSteps have been completed.
     Status Train();
+    // Runs exactly stepCount additional steps without exceeding totalSteps.
+    Status TrainSteps(std::size_t stepCount);
     Status SaveCheckpoint(const std::string& path) const;
     Result<double> EvaluateValidationLoss() const;
 
@@ -57,6 +59,8 @@ public:
     const std::vector<TrainingStepMetrics>& History() const noexcept;
 
 private:
+    Status TrainUntil(std::size_t targetStep);
+
     Trainer(std::unique_ptr<AlaitakeModel> model,
             DifferentiableModel differentiable,
             DataPipeline data,

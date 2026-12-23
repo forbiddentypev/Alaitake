@@ -33,35 +33,6 @@ Result<double> ReadScalarValue(const Tensor& tensor) {
         "Scalar loss tensor must use Float32 or Float64"));
 }
 
-Status CopyCheckpointParameters(AlaitakeModel& model,
-                                const std::vector<Tensor>& parameters) {
-    std::vector<Tensor*> modelParameters = model.MutableParameterTensors();
-    if (modelParameters.size() != parameters.size()) {
-        return Status::Failure(
-            ErrorCode::InvalidArgument,
-            "Checkpoint parameter count does not match the model instance");
-    }
-    for (std::size_t index = 0; index < modelParameters.size(); ++index) {
-        if (modelParameters[index] == nullptr) {
-            return Status::Failure(
-                ErrorCode::InternalError,
-                "Model returned a null parameter tensor");
-        }
-        const Tensor& source = parameters[index];
-        Tensor& destination = *modelParameters[index];
-        if (source.Type() != destination.Type() ||
-            !(source.Shape() == destination.Shape())) {
-            return Status::Failure(
-                ErrorCode::InvalidArgument,
-                "Checkpoint parameter type and shape do not match the model instance");
-        }
-    }
-    for (std::size_t index = 0; index < modelParameters.size(); ++index) {
-        *modelParameters[index] = parameters[index];
-    }
-    return Status::Ok();
-}
-
 Status ValidateModelDataCompatibility(const AlaitakeModel& model,
                                       const DataPipeline& data) {
     const ModelConfig& modelConfig = model.Configuration();
@@ -161,8 +132,7 @@ Result<Trainer> Trainer::Resume(const std::string& checkpointPath,
         return Result<Trainer>::Failure(checkpointResult.Error());
     }
     Checkpoint checkpoint = std::move(checkpointResult).Value();
-    Result<AlaitakeModel> modelResult =
-        ModelFactory::Create(checkpoint.modelConfig, 0U);
+    Result<AlaitakeModel> modelResult = checkpoint.RestoreModel();
     if (!modelResult) {
         return Result<Trainer>::Failure(modelResult.Error());
     }
@@ -171,11 +141,6 @@ Result<Trainer> Trainer::Resume(const std::string& checkpointPath,
         ValidateModelDataCompatibility(model, data);
     if (!compatibilityStatus) {
         return Result<Trainer>::Failure(compatibilityStatus);
-    }
-    const Status copyStatus =
-        CopyCheckpointParameters(model, checkpoint.parameters);
-    if (!copyStatus) {
-        return Result<Trainer>::Failure(copyStatus);
     }
     std::unique_ptr<AlaitakeModel> modelPointer =
         std::make_unique<AlaitakeModel>(std::move(model));
@@ -233,12 +198,31 @@ Trainer::Trainer(std::unique_ptr<AlaitakeModel> model,
       mGlobalStep(globalStep) {}
 
 Status Trainer::Train() {
+    return TrainUntil(mConfig.totalSteps);
+}
+
+Status Trainer::TrainSteps(std::size_t stepCount) {
+    if (stepCount == 0U) {
+        return Status::Failure(
+            ErrorCode::InvalidArgument,
+            "Training step count must be greater than zero");
+    }
+    if (mGlobalStep > mConfig.totalSteps ||
+        stepCount > mConfig.totalSteps - mGlobalStep) {
+        return Status::Failure(
+            ErrorCode::InvalidArgument,
+            "Training steps would exceed config.totalSteps");
+    }
+    return TrainUntil(mGlobalStep + stepCount);
+}
+
+Status Trainer::TrainUntil(std::size_t targetStep) {
     if (mData.TrainingBatchCount() == 0U) {
         return Status::Failure(
             ErrorCode::InvalidArgument,
             "Data pipeline has no training batches");
     }
-    while (mGlobalStep < mConfig.totalSteps) {
+    while (mGlobalStep < targetStep) {
         const std::size_t epoch =
             mGlobalStep / mData.TrainingBatchCount();
         const std::size_t batchIndex =

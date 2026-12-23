@@ -2,6 +2,7 @@
 
 #include "Core/Numerical/Tensor.h"
 #include "Core/Result.h"
+#include "Model/AlaitakeModel.h"
 #include "Model/ModelConfig.h"
 #include "Training/Optimization/AdamW.h"
 
@@ -22,6 +23,10 @@ struct Checkpoint {
     // Saves atomically through a temporary file in the checkpoint directory.
     Status Save(const std::string& path) const;
     static Result<Checkpoint> Load(const std::string& path);
+
+    // Validates the checkpoint and creates an independent model instance with
+    // the saved configuration and parameter values.
+    Result<AlaitakeModel> RestoreModel() const;
 };
 
 }  // namespace alaitake

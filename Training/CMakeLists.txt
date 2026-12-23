@@ -23,6 +23,8 @@ add_library(AlaitakeTraining STATIC
   Pretraining/DifferentiableModel.h
   Pretraining/Trainer.cpp
   Pretraining/Trainer.h
+  Validation/NextTokenEvaluation.cpp
+  Validation/NextTokenEvaluation.h
   Validation/TrainingMetrics.cpp
   Validation/TrainingMetrics.h
 )
