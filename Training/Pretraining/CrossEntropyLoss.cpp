@@ -97,8 +97,8 @@ Result<Tensor> CrossEntropyForwardTyped(const Tensor& logits,
                 std::exp(static_cast<double>(row[tokenId]) - maximum);
         }
         const std::size_t target = static_cast<std::size_t>(id);
-        totalLoss += (maximum + std::log(exponentialSum)) -
-                     static_cast<double>(row[target]);
+        totalLoss += (maximum - static_cast<double>(row[target])) +
+                     std::log(exponentialSum);
     }
     output.Data<T>()[0] = static_cast<T>(
         totalLoss / static_cast<double>(validCount));

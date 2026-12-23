@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <utility>
 
 namespace alaitake {
@@ -39,7 +40,8 @@ Status ApplyStep(Tensor& parameter,
                  Tensor& secondMoment,
                  const AdamWConfig& config,
                  double biasCorrection1,
-                 double biasCorrection2) {
+                 double biasCorrection2,
+                 bool apply) {
     T* parameterData = parameter.Data<T>();
     const T* gradientData = gradient.Data<T>();
     T* firstData = firstMoment.Data<T>();
@@ -48,26 +50,41 @@ Status ApplyStep(Tensor& parameter,
 
     for (std::size_t index = 0; index < count; ++index) {
         const double gradientValue = static_cast<double>(gradientData[index]);
+        const double parameterValue = static_cast<double>(parameterData[index]);
+        const double firstMomentValue = static_cast<double>(firstData[index]);
+        const double secondMomentValue = static_cast<double>(secondData[index]);
+        if (!std::isfinite(gradientValue) || !std::isfinite(parameterValue) ||
+            !std::isfinite(firstMomentValue) || !std::isfinite(secondMomentValue) ||
+            secondMomentValue < 0.0) {
+            return Status::Failure(ErrorCode::InvalidArgument,
+                                   "AdamW parameters, gradients and moments must be finite");
+        }
         const double firstValue =
-            config.beta1 * static_cast<double>(firstData[index]) +
+            config.beta1 * firstMomentValue +
             (1.0 - config.beta1) * gradientValue;
         const double secondValue =
-            config.beta2 * static_cast<double>(secondData[index]) +
+            config.beta2 * secondMomentValue +
             (1.0 - config.beta2) * gradientValue * gradientValue;
-
-        firstData[index] = static_cast<T>(firstValue);
-        secondData[index] = static_cast<T>(secondValue);
-
         const double correctedFirst = firstValue / biasCorrection1;
         const double correctedSecond = secondValue / biasCorrection2;
         const double adaptiveUpdate =
             correctedFirst / (std::sqrt(correctedSecond) + config.epsilon);
-
-        const double parameterValue = static_cast<double>(parameterData[index]);
         const double decayed =
             parameterValue * (1.0 - config.learningRate * config.weightDecay);
-        parameterData[index] =
-            static_cast<T>(decayed - config.learningRate * adaptiveUpdate);
+        const double nextValue = decayed - config.learningRate * adaptiveUpdate;
+        const double limit = static_cast<double>(std::numeric_limits<T>::max());
+        if (!std::isfinite(firstValue) || !std::isfinite(secondValue) ||
+            !std::isfinite(correctedFirst) || !std::isfinite(correctedSecond) ||
+            !std::isfinite(nextValue) || std::abs(firstValue) > limit ||
+            secondValue > limit || std::abs(nextValue) > limit) {
+            return Status::Failure(ErrorCode::InvalidArgument,
+                                   "AdamW update exceeds finite parameter precision");
+        }
+        if (apply) {
+            firstData[index] = static_cast<T>(firstValue);
+            secondData[index] = static_cast<T>(secondValue);
+            parameterData[index] = static_cast<T>(nextValue);
+        }
     }
     return Status::Ok();
 }
@@ -78,14 +95,15 @@ Status ApplyStepDispatch(Tensor& parameter,
                          Tensor& secondMoment,
                          const AdamWConfig& config,
                          double biasCorrection1,
-                         double biasCorrection2) {
+                         double biasCorrection2,
+                         bool apply) {
     switch (parameter.Type()) {
         case DataType::Float32:
             return ApplyStep<float>(parameter, gradient, firstMoment, secondMoment,
-                                    config, biasCorrection1, biasCorrection2);
+                                    config, biasCorrection1, biasCorrection2, apply);
         case DataType::Float64:
             return ApplyStep<double>(parameter, gradient, firstMoment, secondMoment,
-                                     config, biasCorrection1, biasCorrection2);
+                                     config, biasCorrection1, biasCorrection2, apply);
         default:
             break;
     }
@@ -169,7 +187,7 @@ Status AdamWOptimizer::SetLearningRate(double learningRate) {
 }
 
 Status AdamWOptimizer::Step() {
-    for (const ParameterState& state : mStates) {
+    for (ParameterState& state : mStates) {
         const DataType type = state.Parameter.Value().Type();
         if (!IsFloatingDataType(type)) {
             return Status::Failure(
@@ -191,6 +209,18 @@ Status AdamWOptimizer::Step() {
                     ErrorCode::InvalidArgument,
                     "AdamW gradient does not match parameter type and shape");
             }
+            if (state.StepCount == std::numeric_limits<std::size_t>::max() ||
+                mStepCount == std::numeric_limits<std::size_t>::max()) {
+                return Status::Failure(ErrorCode::InvalidArgument, "AdamW step count overflow");
+            }
+            const double step = static_cast<double>(state.StepCount + 1U);
+            const double correction1 = 1.0 - std::pow(mConfig.beta1, step);
+            const double correction2 = 1.0 - std::pow(mConfig.beta2, step);
+            // Validate every tensor before changing any parameter or moment.
+            const Status status = ApplyStepDispatch(
+                state.Parameter.MutableValue(), gradient, state.FirstMoment,
+                state.SecondMoment, mConfig, correction1, correction2, false);
+            if (!status) return status;
         }
     }
 
@@ -207,7 +237,7 @@ Status AdamWOptimizer::Step() {
         Status status = ApplyStepDispatch(
             state.Parameter.MutableValue(), state.Parameter.Gradient(),
             state.FirstMoment, state.SecondMoment, mConfig, biasCorrection1,
-            biasCorrection2);
+            biasCorrection2, true);
         if (!status) {
             return status;
         }

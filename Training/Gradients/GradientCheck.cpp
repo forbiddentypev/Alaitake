@@ -87,7 +87,12 @@ Result<double> EvaluateScalar(const ScalarLossFunction& function,
             ErrorCode::NotSupported,
             "Gradient check output must be Float32 or Float64"));
     }
-    return Result<double>::Success(ReadFloatingElement(value, 0));
+    const double scalar = ReadFloatingElement(value, 0);
+    if (!std::isfinite(scalar)) {
+        return Result<double>::Failure(Status::Failure(
+            ErrorCode::InvalidArgument, "Gradient check loss must be finite"));
+    }
+    return Result<double>::Success(scalar);
 }
 
 }  // namespace
@@ -132,6 +137,12 @@ Result<GradientCheckReport> CheckGradients(
             ErrorCode::InvalidArgument,
             "Gradient check function must return a scalar output"));
     }
+    const Tensor& analyticValue = analyticOutput.Value().Value();
+    if (!IsFloatingDataType(analyticValue.Type()) ||
+        !std::isfinite(ReadFloatingElement(analyticValue, 0))) {
+        return Result<GradientCheckReport>::Failure(Status::Failure(
+            ErrorCode::InvalidArgument, "Gradient check loss must be finite and floating point"));
+    }
     Status backwardStatus = analyticOutput.Value().Backward();
     if (!backwardStatus) {
         return Result<GradientCheckReport>::Failure(backwardStatus);
@@ -162,7 +173,7 @@ Result<GradientCheckReport> CheckGradients(
                 ReadFloatingElement(minusResult.Value()[parameterIndex].Value(),
                                     elementIndex);
             const double actualDelta = plusValue - minusValue;
-            if (actualDelta == 0.0) {
+            if (!std::isfinite(actualDelta) || actualDelta == 0.0) {
                 return Result<GradientCheckReport>::Failure(Status::Failure(
                     ErrorCode::InvalidArgument,
                     "Gradient check epsilon is too small for parameter precision"));
@@ -195,6 +206,11 @@ Result<GradientCheckReport> CheckGradients(
 
             const double absoluteError =
                 std::fabs(analyticGradient - numericalGradient);
+            if (!std::isfinite(analyticGradient) ||
+                !std::isfinite(numericalGradient) || !std::isfinite(absoluteError)) {
+                return Result<GradientCheckReport>::Failure(Status::Failure(
+                    ErrorCode::InvalidArgument, "Gradient check gradients must be finite"));
+            }
             const double scale =
                 std::max(std::fabs(analyticGradient), std::fabs(numericalGradient));
             const double relativeError =

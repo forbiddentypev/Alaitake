@@ -590,20 +590,19 @@ int Numerics() {
     nanGradient.Data<double>()[0] = std::numeric_limits<double>::quiet_NaN();
     variable.ZeroGradient();
     Require(variable.AccumulateGradient(nanGradient));
-    const auto clip = Require(alaitake::ClipGradientsByGlobalNorm({variable}, 1.0));
+    const auto clip = alaitake::ClipGradientsByGlobalNorm({variable}, 1.0);
     auto optimizer = Require(alaitake::AdamWOptimizer::Create({variable}, {}));
-    Require(optimizer.Step());
-    std::cout << "nan_clip_norm_finite=" << std::isfinite(clip.totalNorm)
-              << " nan_optimizer_parameter_finite=" << std::isfinite(Read(variable.Value(), 0)) << '\n';
+    const auto optimizerStatus = optimizer.Step();
+    std::cout << "nan_clip_rejected=" << !clip << " nan_optimizer_rejected=" << !optimizerStatus
+              << " optimizer_parameter_finite=" << std::isfinite(Read(variable.Value(), 0)) << '\n';
     auto scalar = Require(alaitake::Tensor::Zeros(alaitake::DataType::Float64,
         Require(alaitake::TensorShape::Create({}))));
     auto parameter = Require(alaitake::CreateParameter(scalar));
-    const auto check = Require(alaitake::CheckGradients({parameter},
+    const auto check = alaitake::CheckGradients({parameter},
         [](const std::vector<alaitake::Variable>& parameters) {
             return alaitake::Scale(parameters[0], std::numeric_limits<double>::quiet_NaN());
-        }));
-    std::cout << "nan_gradient_check_passed=" << check.passed
-              << " reported_max_absolute_error=" << check.maximumAbsoluteError << '\n';
+        });
+    std::cout << "nan_gradient_check_rejected=" << !check << '\n';
     alaitake::LearningRateScheduleConfig config;
     config.initialLearningRate = 0.003;
     config.minimumLearningRate = 0.0003;
@@ -612,7 +611,7 @@ int Numerics() {
     const auto schedule = Require(alaitake::LearningRateScheduler::Create(config));
     for (const auto step : {0U, 99U, 100U, 650U, 1199U, 1200U})
         std::cout << "schedule_step=" << step << " lr=" << schedule.LearningRateAt(step) << '\n';
-    return 0;
+    return !clip && !optimizerStatus && !check ? 0 : 1;
 }
 
 int Profile(const std::string& checkpointPath) {

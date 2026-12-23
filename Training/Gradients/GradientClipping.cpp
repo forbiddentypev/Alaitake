@@ -61,6 +61,10 @@ Result<GradientClipInfo> ClipGradientsByGlobalNorm(
 
     GradientClipInfo info;
     info.totalNorm = std::sqrt(sumSquares);
+    if (!std::isfinite(info.totalNorm)) {
+        return Result<GradientClipInfo>::Failure(Status::Failure(
+            ErrorCode::InvalidArgument, "Gradient norm must be finite"));
+    }
     if (sumSquares == 0.0 || info.totalNorm <= maxNorm) {
         return Result<GradientClipInfo>::Success(info);
     }
