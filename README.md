@@ -5,12 +5,15 @@ implemented in C++.
 
 ## Status
 
-**Stage 01 — Project Foundation.**
+**Stage 02 — Numerical Computing Foundation.**
 
 The repository currently provides a buildable C++20/CMake baseline with:
 
 - A dependency-free `Core` foundation: platform/build detection, logging,
-  explicit status/error handling, and debug assertions.
+  explicit status/error/result handling, and debug assertions.
+- A CPU numerical foundation: typed tensors with owned contiguous storage,
+  shape/stride/indexing validation, matrix/vector operations, and numerically
+  stable `LogSumExp` and softmax.
 - A diagnostic `Sandbox` executable.
 - Automated tests registered with CTest.
 
@@ -34,6 +37,7 @@ dependency policy.
 - `Documentation/Architecture.md` — system architecture
 - `Documentation/Development/Stages.md` — development stages
 - `Documentation/Development/Build.md` — build and development procedures
+- `Documentation/Decisions/0001-Numerical-Computing-Foundation.md` — numerical foundation decision
 - `AGENTS.md` — development instructions
 
 ## License

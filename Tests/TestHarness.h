@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include <string>
 #include <string_view>
 
@@ -40,6 +41,32 @@ void ExpectEqual(const Left& left,
     }
 }
 
+template <typename Actual, typename Expected>
+void ExpectNear(Actual actual,
+                Expected expected,
+                double tolerance,
+                std::string_view actualExpression,
+                std::string_view expectedExpression,
+                const char* file,
+                int line) {
+    const double actualValue = static_cast<double>(actual);
+    const double expectedValue = static_cast<double>(expected);
+    const double difference = std::fabs(actualValue - expectedValue);
+    if (!(difference <= tolerance)) {
+        std::string message = "Expected ";
+        message.append(actualExpression);
+        message.append(" (");
+        message.append(std::to_string(actualValue));
+        message.append(") to be near ");
+        message.append(expectedExpression);
+        message.append(" (");
+        message.append(std::to_string(expectedValue));
+        message.append(") within ");
+        message.append(std::to_string(tolerance));
+        RecordFailure(file, line, message);
+    }
+}
+
 int RunAllTests();
 
 }  // namespace alaitake::tests
@@ -59,3 +86,7 @@ int RunAllTests();
 
 #define ALAITAKE_EXPECT_EQ(Left, Right)                                                 \
     ::alaitake::tests::ExpectEqual((Left), (Right), #Left, #Right, __FILE__, __LINE__)
+
+#define ALAITAKE_EXPECT_NEAR(Actual, Expected, Tolerance)                               \
+    ::alaitake::tests::ExpectNear((Actual), (Expected), (Tolerance), #Actual,           \
+                                  #Expected, __FILE__, __LINE__)

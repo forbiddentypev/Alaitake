@@ -1,5 +1,6 @@
 add_executable(AlaitakeCoreTests
   Core/CoreTests.cpp
+  Core/NumericalTests.cpp
   TestHarness.cpp
   TestHarness.h
 )

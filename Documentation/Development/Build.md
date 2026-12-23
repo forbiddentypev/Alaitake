@@ -73,6 +73,22 @@ The build is designed for Linux x86-64, Linux ARM64, and Android ARM64 through T
 - Linux x86-64 is the current development and verification environment. ARM64 and
   Android ARM64 builds have not yet been verified in this repository.
 
+## Numerical Execution
+
+The current numerical foundation is implemented in `Core/Numerical/` as portable
+CPU reference implementations:
+
+- Contiguous row-major tensors with explicit data types, shapes, strides, and
+  indexing validation.
+- `Float32`/`Float64` CPU reference operations: elementwise arithmetic, scaling,
+  matrix multiplication, dot product, `LogSumExp`, and softmax.
+- Allocation failures and overflow conditions are returned as explicit `Status`
+  errors.
+
+No GPU or third-party numerical library is required. Optional hardware acceleration
+is evaluated in `Documentation/Decisions/0001-Numerical-Computing-Foundation.md` and
+must remain non-mandatory.
+
 ## Dependency Policy
 
 The project uses native C++ and the C++ standard library. Prohibited implementation

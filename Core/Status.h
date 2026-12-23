@@ -11,6 +11,7 @@ enum class ErrorCode {
     OutOfRange,
     NotFound,
     IoFailure,
+    OutOfMemory,
     NotSupported,
     InternalError,
 };

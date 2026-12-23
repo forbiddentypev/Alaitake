@@ -52,6 +52,7 @@ ALAITAKE_TEST_CASE(StatusRepresentsSuccessAndFailure) {
     ALAITAKE_EXPECT_EQ(normalized.Code(), ErrorCode::InternalError);
     ALAITAKE_EXPECT_TRUE(normalized.Message().find("non-Ok") != std::string::npos);
     ALAITAKE_EXPECT_EQ(ToString(static_cast<ErrorCode>(999)), std::string_view("Unknown"));
+    ALAITAKE_EXPECT_EQ(ToString(ErrorCode::OutOfMemory), std::string_view("OutOfMemory"));
 }
 
 ALAITAKE_TEST_CASE(LoggerFiltersAndFormatsMessages) {

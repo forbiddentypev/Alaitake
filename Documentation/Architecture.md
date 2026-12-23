@@ -86,8 +86,20 @@ Alaitake/
 │   ├── Log.cpp
 │   ├── Platform.h
 │   ├── Platform.cpp
+│   ├── Result.h
 │   ├── Status.h
-│   └── Status.cpp
+│   ├── Status.cpp
+│   └── Numerical/
+│       ├── DataType.h
+│       ├── DataType.cpp
+│       ├── NumericalStability.h
+│       ├── NumericalStability.cpp
+│       ├── Operations.h
+│       ├── Operations.cpp
+│       ├── Tensor.h
+│       ├── Tensor.cpp
+│       ├── TensorShape.h
+│       └── TensorShape.cpp
 │
 ├── External/
 │   └── README.md
@@ -263,10 +275,18 @@ Responsibilities:
 
 - Platform, compiler, architecture, and build-mode detection.
 - Logging with configurable severity levels and output streams.
-- Explicit status and error representation.
+- Explicit status, error, and result representation.
 - Debug assertions.
+- Numerical computing foundation:
+  - Tensor data types and contiguous row-major tensor representation.
+  - Shape and stride validation, indexing, and overflow detection.
+  - RAII storage ownership with copy, move, and explicit allocation failure reporting.
+  - CPU reference operations: elementwise arithmetic, scaling, matrix multiplication, and dot products.
+  - Numerically stable `LogSumExp` and softmax utilities.
 
 Core depends only on the C++ standard library and must not depend on any other Alaitake subsystem. Every other subsystem may depend on Core.
+
+The numerical foundation preserves CPU-only execution as the baseline. Optional hardware acceleration remains non-mandatory and is governed by `Documentation/Decisions/0001-Numerical-Computing-Foundation.md`.
 
 Third-party dependencies are placed in `External/` only when justified and documented according to `Documentation/Development/Build.md`. No third-party dependency is currently required.
 

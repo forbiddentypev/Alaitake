@@ -16,6 +16,8 @@ std::string_view ToString(ErrorCode code) noexcept {
             return "NotFound";
         case ErrorCode::IoFailure:
             return "IoFailure";
+        case ErrorCode::OutOfMemory:
+            return "OutOfMemory";
         case ErrorCode::NotSupported:
             return "NotSupported";
         case ErrorCode::InternalError:
