@@ -13,6 +13,7 @@ enum class ErrorCode {
     IoFailure,
     OutOfMemory,
     NotSupported,
+    Cancelled,
     InternalError,
 };
 

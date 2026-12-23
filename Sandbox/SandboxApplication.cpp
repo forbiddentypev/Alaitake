@@ -1,5 +1,6 @@
 #include "Sandbox/SandboxApplication.h"
 
+#include "Alaitake/API/Runtime.h"
 #include "Core/Platform.h"
 #include "Core/Status.h"
 
@@ -22,8 +23,14 @@ int SandboxApplication::Run() {
         return 1;
     }
 
-    mLogger.Info("Model, training pipeline, checkpoints, Runtime, and native tools: ready");
-    mLogger.Info("Remaining API, CLI, and SDK subsystems are not implemented yet.");
+    auto runtime = api::Runtime::Create();
+    if (!runtime) {
+        mLogger.Error("Public API initialization failed: " + runtime.GetError().ToString());
+        return 1;
+    }
+    mLogger.Info("Native API version: " + runtime.Value().GetStatus().apiVersion);
+    mLogger.Info("No model loaded. Use SdkExample to load a checkpoint and tokenizer.");
+    mLogger.Info("CLI, Audio, and Evaluation remain future work.");
     return 0;
 }
 

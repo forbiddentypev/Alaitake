@@ -5,7 +5,7 @@ implemented in C++.
 
 ## Status
 
-**Stage 08 — Inference Runtime.**
+**Stage 09 — Public API and SDK.**
 
 The repository currently provides a buildable C++20/CMake baseline with:
 
@@ -49,11 +49,12 @@ The repository currently provides a buildable C++20/CMake baseline with:
   `DatasetTool` and `PretrainingTool` utilities provide dataset generation,
   training, evaluation, and text generation. See
   `Documentation/Training/Alaitake-0.md` for measurements and limitations.
+- Native C++ API and SDK libraries, versioned HTTP endpoints with SSE streaming,
+  and a standalone `SdkExample`. See `Documentation/API/PublicAPI.md`.
 - A diagnostic `Sandbox` executable.
 - Automated tests registered with CTest.
 
-The public API/SDK/HTTP serving layers, terminal CLI, Audio, and Evaluation
-subsystems are not implemented yet. See
+The terminal CLI, Audio, and Evaluation subsystems remain future work. See
 `Documentation/Development/Stages.md` for the roadmap.
 
 Alaitake-0 is an architectural proof of concept, not a general-purpose

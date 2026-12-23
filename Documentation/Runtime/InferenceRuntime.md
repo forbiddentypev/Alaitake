@@ -242,4 +242,5 @@ CPU execution investigation findings:
   backend; only rank-2 parameter matrices are quantized in the study.
 - ARM64/Android Termux execution and ASan/UBSan runs were not verified in this
   environment; Linux x86-64 was verified.
-- Public API/SDK/HTTP serving and the terminal CLI remain Stage 09/10 work.
+- The Stage 09 public API and SDK are documented in
+  `Documentation/API/PublicAPI.md`. The terminal CLI remains Stage 10 work.

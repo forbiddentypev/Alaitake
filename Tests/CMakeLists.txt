@@ -54,3 +54,12 @@ target_include_directories(AlaitakeRuntimeTests PRIVATE "${PROJECT_SOURCE_DIR}")
 target_link_libraries(AlaitakeRuntimeTests PRIVATE AlaitakeRuntime AlaitakeBuildOptions)
 
 add_test(NAME RuntimeTests COMMAND AlaitakeRuntimeTests)
+
+add_executable(AlaitakeApiTests
+  API/ApiTests.cpp
+  TestHarness.cpp
+  TestHarness.h
+)
+target_include_directories(AlaitakeApiTests PRIVATE "${PROJECT_SOURCE_DIR}")
+target_link_libraries(AlaitakeApiTests PRIVATE AlaitakeSDK AlaitakeTraining AlaitakeBuildOptions)
+add_test(NAME ApiTests COMMAND AlaitakeApiTests)

@@ -20,6 +20,8 @@ std::string_view ToString(ErrorCode code) noexcept {
             return "OutOfMemory";
         case ErrorCode::NotSupported:
             return "NotSupported";
+        case ErrorCode::Cancelled:
+            return "Cancelled";
         case ErrorCode::InternalError:
             return "InternalError";
     }

@@ -229,7 +229,7 @@ Alaitake/
 │   │   ├── RuntimeMemory.cpp
 │   │   ├── ProcessMemory.h
 │   │   └── ProcessMemory.cpp
-│   └── Serving/ (reserved for Stage 09 API/service integration)
+│   └── Serving/ (reserved for future Runtime service integration)
 │
 ├── API/
 │   ├── CMakeLists.txt
@@ -988,8 +988,8 @@ available. Cached inference reuses the key-value cache across decoding steps.
 
 ### Serving
 
-Reserved for future service integration. Stage 08 exposes no network service;
-the API and HTTP layers that consume the Runtime are Stage 09 work.
+The Runtime remains independent of network serving. Stage 09 implements
+HTTP serving in `API/HTTP/` over the public native API.
 
 ---
 
@@ -1053,7 +1053,7 @@ The HTTP API must be versioned and documented.
 
 ## 7.3 Streaming
 
-Location: `API/Streaming/`
+Location: `API/Include/Alaitake/API/Streaming.h` and `API/HTTP/`
 
 Responsible for:
 
@@ -1546,15 +1546,18 @@ Do not make optional future subsystems mandatory build dependencies.
 The current build configuration:
 
 - Uses C++20 with compiler extensions disabled.
-- Provides the `AlaitakeCore`, `AlaitakeModel`, `AlaitakeTraining`, and
-  `AlaitakeRuntime` static libraries and enforces project warnings through the
+- Provides the `AlaitakeCore`, `AlaitakeModel`, `AlaitakeTraining`,
+  `AlaitakeRuntime`, `AlaitakeAPI`, and `AlaitakeSDK` static libraries and
+  enforces project warnings through the
   `AlaitakeBuildOptions` interface target.
 - Provides the `Sandbox`, `TokenizerTool`, `DatasetTool`, `PretrainingTool`,
   and `RuntimeTool` executables and automated test executables (`CoreTests`,
   `TrainingTests`, `TokenizationTests`, `ModelTests`, `RuntimeTests`).
-- Reserves interface targets `AlaitakeAPI`, `AlaitakeAudio`,
-  `AlaitakeEvaluation`, and `AlaitakeSDK` until their implementations are
-  introduced.
+- Provides `SdkExample` and `ApiTests` for the native and HTTP API.
+  `AlaitakeAudio` and `AlaitakeEvaluation` remain reserved interface targets.
+- Documents the public contract and versioning in
+  `Documentation/API/PublicAPI.md`. HTTP transport uses POSIX sockets on the
+  supported Linux and Android targets.
 - Provides `ALAITAKE_BUILD_TESTS` (default `ON`) and
   `ALAITAKE_WARNINGS_AS_ERRORS` (default `OFF`) CMake options.
 - Places executables in `build/bin/` and libraries in `build/lib/`.
