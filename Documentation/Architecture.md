@@ -746,35 +746,61 @@ Implements the complete training process for independently developing Alaitake.
 
 Training must operate on the actual model parameters and use the same model definition used by inference.
 
-The Stage 03 foundation implements the `Gradients/` and `Optimization/` components
-over Core numerical tensors. `AlaitakeTraining` remains aligned with the Model
-parameter boundary; connecting the Stage 05 forward model to differentiable graph
-operations and the full data/loss/checkpoint pipeline is Stage 06 work. Design
-details are recorded in
-`Documentation/Decisions/0002-Automatic-Differentiation-and-Optimization.md`.
+The Stage 06 training pipeline implements the `DataPipeline/`, `Pretraining/`,
+`Validation/`, `Checkpoints/`, `Gradients/`, and `Optimization/` components over
+Core numerical tensors and the actual `AlaitakeModel` parameters. Design details
+are recorded in
+`Documentation/Decisions/0005-Training-Pipeline.md`.
 
 ### DataPipeline
 
-Responsible for:
+Files:
+- `DataPipeline.h/.cpp`
 
-- Dataset loading.
-- Data validation.
-- Text preprocessing.
-- Tokenization integration.
-- Sequence construction.
-- Batching.
-- Dataset partitioning.
+Responsibilities:
+
+- Dataset loading and validation through `TextDataset`.
+- Text preprocessing: UTF-8 BOM removal, line-ending normalization, and ASCII
+  whitespace trimming, each optionally disabled.
+- Required provenance metadata (`name`, `source`, `license`, `version`, `notes`)
+  with empty or placeholder values rejected, plus quality policy enforcement for
+  document count, minimum document/total characters, and duplicate fraction.
+- Integration with an existing `Tokenizer` and `EncodeOptions`.
+- Deterministic train/validation token-stream partitioning and next-token window
+  construction with configurable sequence length, stride, and vocabulary bound.
+- Deterministic epoch shuffling and batching from an explicit `shuffleSeed`,
+  with optional drop-last behavior and a separate unshuffled validation stream.
+
+`DataPipeline` validates that the encoded token stream is long enough for the
+requested windows and split, exposes token/sample/batch counts and the maximum
+encoded token ID, and returns explicit errors for invalid indices or
+incompatible data. `TextDataset::Load` reads UTF-8 text files and separates
+documents by blank lines.
 
 ### Pretraining
 
-Responsible for:
+Files:
+- `DifferentiableModel.h/.cpp`
+- `CrossEntropyLoss.h/.cpp`
+- `Trainer.h/.cpp`
 
-- Pretraining orchestration.
-- Training iterations.
-- Forward-pass execution.
-- Loss calculation.
-- Training progress.
-- Validation scheduling.
+Responsibilities:
+
+- Bind the actual owned `AlaitakeModel` parameter tensors to differentiable
+  graph leaves without duplicating parameter storage.
+- Mirror the model forward pass in the autograd graph and compute mean next-token
+  cross-entropy loss directly on logits.
+- Orchestrate optimization steps: forward, loss, backward, global-norm gradient
+  clipping, AdamW update, learning-rate scheduling, metrics logging, validation
+  evaluation, and checkpoint saving.
+
+`DifferentiableModel::Forward` produces logits matching
+`AlaitakeModel::Forward`. `Trainer::Create` validates model/data compatibility
+(sequence length within context length and token IDs within vocabulary),
+computes validation loss over all validation batches, and resumes from a
+checkpoint through `Trainer::Resume`, restoring model parameters, AdamW state,
+and the global step. Resume uses the caller-supplied schedule and data pipeline
+and the checkpoint's optimizer configuration.
 
 The initial objective is autoregressive next-token prediction.
 
@@ -787,27 +813,27 @@ Responsible for:
 - Optimization configuration.
 - Parameter updates.
 
-The current implementation provides AdamW with decoupled weight decay and
-per-parameter bias-correction step tracking, plus a linear-warmup/cosine-decay
-learning-rate scheduler.
+The current implementation provides AdamW with decoupled weight decay,
+per-parameter bias-correction step tracking, and exportable/restorable
+`AdamWState`, plus a linear-warmup/cosine-decay learning-rate scheduler.
 
 ### Gradients
 
 Responsible for:
 
-- Gradient representation.
-- Gradient accumulation.
-- Gradient propagation.
-- Gradient clipping.
-- Backpropagation support.
+- Gradient representation and accumulation.
+- Reverse-mode propagation.
+- Model-specific forward/backward graph operations.
+- Gradient clipping and central finite-difference validation.
 
-The implementation must support correct gradient computation through the model's numerical operations.
-
-The current implementation provides an eager reverse-mode computational graph over
-the Core floating-point tensor operations (`Add`, `Subtract`, `Multiply`, `Scale`,
-`MatrixMultiply`, `Dot`, `Sum`, and `Relu`), persistent gradient accumulation with
-explicit zeroing, global-norm gradient clipping, and central finite-difference
-gradient validation.
+The implementation provides an eager reverse-mode computational graph over
+floating-point tensors. In addition to Core operations (`Add`, `Subtract`,
+`Multiply`, `Scale`, `MatrixMultiply`, `Dot`, `Sum`, `Relu`), Stage 06 adds
+model-oriented operations: `EmbeddingLookup`, `AddPositional`, `Linear`,
+`LayerNorm`, `Gelu`, and `CausalSelfAttention`. Parameters can bind directly to
+external model-owned tensors. The graph supports persistent accumulation and
+explicit zeroing, and `CheckGradients` performs central finite-difference
+validation.
 
 ### Distributed
 
@@ -817,24 +843,33 @@ Must not make distributed execution mandatory for local experiments.
 
 ### Validation
 
-Responsible for:
+Files:
+- `TrainingMetrics.h/.cpp`
 
-- Validation datasets.
-- Validation loss.
-- Training progress measurements.
-- Evaluation during pretraining.
+Responsibilities:
+
+- `TrainingStepMetrics` records step, epoch, batch index, learning rate, loss,
+  gradient norm, clipping scale, and clipping state.
+- `FormatTrainingMetrics` renders stable human-readable log lines.
+- Training observers receive metrics after every completed step.
+- `Trainer::EvaluateValidationLoss` computes token-weighted mean validation loss
+  over all validation batches without modifying parameters.
 
 ### Checkpoints
 
-Responsible for:
+Files:
+- `Checkpoint.h/.cpp`
 
-- Saving model parameters.
-- Saving training state.
-- Restoring model parameters.
-- Restoring optimizer state.
-- Supporting resumable training.
+Responsibilities:
 
-A checkpoint must contain enough metadata to identify the model configuration and training state.
+- Save model configuration, owned parameter tensors, AdamW configuration and
+  moments, per-parameter step counts, and global step.
+- Versioned binary format with a magic header, explicit bounds/range checks, and
+  an FNV-1a checksum over the payload.
+- Validate parameter/optimizer tensor layouts, finiteness, non-negative second
+  moments, and step-count consistency on load and save.
+- Atomic replacement through a temporary file in the destination directory.
+- Support exact resumable training and Float32/Float64 model configurations.
 
 ---
 
@@ -1403,10 +1438,9 @@ In particular:
 - Applications communicate through API.
 - API communicates through Runtime.
 - Runtime executes Model.
-- Training operates on Model and its parameters.
-  During Stage 03, differentiation and optimization operate on Core numerical
-  tensors; Training consumes Model parameters once the Model subsystem provides
-  them.
+- Training operates on Model and its parameters. Stage 06 differentiates the
+  shared model definition directly through parameters owned by
+  `AlaitakeModel`; no duplicate parameter storage is introduced.
 - Evaluation uses the appropriate public model, runtime, or API interfaces.
 - Audio capabilities are exposed through future API extensions.
 - Sandbox integrates components for development and testing.
@@ -1457,12 +1491,19 @@ Do not make optional future subsystems mandatory build dependencies.
 
 ## 17.1 Current Build Configuration
 
-The current Stage 01 build configuration:
+The current build configuration:
 
 - Uses C++20 with compiler extensions disabled.
-- Provides the `AlaitakeCore` static library and enforces project warnings through the `AlaitakeBuildOptions` interface target.
-- Reserves interface targets `AlaitakeModel`, `AlaitakeTraining`, `AlaitakeRuntime`, `AlaitakeAPI`, `AlaitakeAudio`, `AlaitakeEvaluation`, and `AlaitakeSDK` until their implementations are introduced.
-- Provides `ALAITAKE_BUILD_TESTS` (default `ON`) and `ALAITAKE_WARNINGS_AS_ERRORS` (default `OFF`) CMake options.
+- Provides the `AlaitakeCore`, `AlaitakeModel`, and `AlaitakeTraining` static
+  libraries and enforces project warnings through the `AlaitakeBuildOptions`
+  interface target.
+- Provides the `Sandbox` and `TokenizerTool` executables and automated test
+  executables.
+- Reserves interface targets `AlaitakeRuntime`, `AlaitakeAPI`, `AlaitakeAudio`,
+  `AlaitakeEvaluation`, and `AlaitakeSDK` until their implementations are
+  introduced.
+- Provides `ALAITAKE_BUILD_TESTS` (default `ON`) and
+  `ALAITAKE_WARNINGS_AS_ERRORS` (default `OFF`) CMake options.
 - Places executables in `build/bin/` and libraries in `build/lib/`.
 - Registers automated tests with CTest; run them with:
 

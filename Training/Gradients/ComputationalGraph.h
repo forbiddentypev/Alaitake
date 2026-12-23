@@ -3,6 +3,7 @@
 #include "Core/Numerical/Tensor.h"
 #include "Core/Result.h"
 
+#include <cstddef>
 #include <memory>
 
 namespace alaitake {
@@ -31,6 +32,7 @@ public:
     const Tensor& Gradient() const;
     // Returns nullptr when no gradient has been computed.
     Tensor* MutableGradient() noexcept;
+    Tensor* MutableGradient() const noexcept;
     Status AccumulateGradient(const Tensor& gradient);
     void ZeroGradient();
 
@@ -46,6 +48,11 @@ private:
 };
 
 Result<Variable> CreateParameter(Tensor value);
+// Binds a parameter leaf to storage owned by another subsystem, such as an
+// AlaitakeModel parameter tensor. The referenced tensor must outlive every
+// Variable and graph node using it, and must not be replaced or moved while
+// those nodes exist.
+Result<Variable> BindParameter(Tensor& value);
 Result<Variable> CreateConstant(Tensor value);
 
 Result<Variable> Add(const Variable& left, const Variable& right);
@@ -56,5 +63,23 @@ Result<Variable> MatrixMultiply(const Variable& left, const Variable& right);
 Result<Variable> Dot(const Variable& left, const Variable& right);
 Result<Variable> Sum(const Variable& input);
 Result<Variable> Relu(const Variable& input);
+Result<Variable> Gelu(const Variable& input);
+
+// Model-oriented differentiable operations used by the training pipeline.
+Result<Variable> EmbeddingLookup(const Variable& table,
+                                 const Tensor& tokenIds);
+Result<Variable> AddPositional(const Variable& tokenEmbeddings,
+                               const Variable& positionalTable);
+Result<Variable> Linear(const Variable& input,
+                        const Variable& weight,
+                        const Variable& bias);
+Result<Variable> LayerNorm(const Variable& input,
+                           const Variable& scale,
+                           const Variable& offset,
+                           double epsilon);
+Result<Variable> CausalSelfAttention(const Variable& query,
+                                     const Variable& key,
+                                     const Variable& value,
+                                     std::size_t headCount);
 
 }  // namespace alaitake

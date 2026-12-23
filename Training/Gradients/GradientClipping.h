@@ -15,6 +15,6 @@ struct GradientClipInfo {
 
 // Clips gradients in place when their global L2 norm exceeds maxNorm.
 Result<GradientClipInfo> ClipGradientsByGlobalNorm(
-    std::vector<Variable>& parameters, double maxNorm);
+    const std::vector<Variable>& parameters, double maxNorm);
 
 }  // namespace alaitake

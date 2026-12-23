@@ -1,10 +1,9 @@
 #include "Training/Gradients/ComputationalGraph.h"
 
 #include "Core/Numerical/Operations.h"
+#include "Training/Gradients/GraphInternal.h"
 
 #include <cstddef>
-#include <functional>
-#include <map>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -14,50 +13,32 @@
 
 namespace alaitake {
 
-using GradientMap = std::map<GraphNode*, Tensor>;
-using BackwardFunction = std::function<Status(const Tensor&, GradientMap&)>;
+GraphNode::GraphNode(Tensor inputValue, bool requiresGrad)
+    : requiresGradient(requiresGrad), mOwnedValue(std::move(inputValue)) {}
 
-class GraphNode {
-public:
-    GraphNode(Tensor inputValue, bool requiresGrad)
-        : value(std::move(inputValue)), requiresGradient(requiresGrad) {}
+GraphNode::GraphNode(Tensor* externalValue, bool requiresGrad)
+    : requiresGradient(requiresGrad), mExternalValue(externalValue) {}
 
-    Status StoreGradient(const Tensor& contribution) {
-        if (!gradient.has_value()) {
-            gradient.emplace(contribution);
-            return Status::Ok();
-        }
-        NumericalResult sum = alaitake::Add(*gradient, contribution);
-        if (!sum) {
-            return sum.Error();
-        }
-        gradient.emplace(std::move(sum).Value());
+const Tensor& GraphNode::Value() const noexcept {
+    return mExternalValue != nullptr ? *mExternalValue : *mOwnedValue;
+}
+
+Tensor& GraphNode::MutableValue() noexcept {
+    return mExternalValue != nullptr ? *mExternalValue : *mOwnedValue;
+}
+
+Status GraphNode::StoreGradient(const Tensor& contribution) {
+    if (!gradient.has_value()) {
+        gradient.emplace(contribution);
         return Status::Ok();
     }
-
-    Tensor value;
-    bool requiresGradient = false;
-    std::vector<std::shared_ptr<GraphNode>> inputs;
-    BackwardFunction backward;
-    std::optional<Tensor> gradient;
-};
-
-class AutodiffAccess {
-public:
-    static Result<Variable> Make(std::shared_ptr<GraphNode> node) {
-        return Result<Variable>::Success(Variable(std::move(node)));
+    NumericalResult sum = alaitake::Add(*gradient, contribution);
+    if (!sum) {
+        return sum.Error();
     }
-
-    static GraphNode* Node(const Variable& variable) noexcept {
-        return variable.mNode.get();
-    }
-
-    static std::shared_ptr<GraphNode> SharedNode(const Variable& variable) {
-        return variable.mNode;
-    }
-};
-
-namespace {
+    gradient.emplace(std::move(sum).Value());
+    return Status::Ok();
+}
 
 Status AccumulateGraphGradient(GradientMap& gradients,
                                GraphNode* node,
@@ -80,21 +61,6 @@ Status AccumulateGraphGradient(GradientMap& gradients,
     return Status::Ok();
 }
 
-void VisitNode(GraphNode* node,
-               std::unordered_set<GraphNode*>& visited,
-               std::vector<GraphNode*>& order) {
-    if (node == nullptr || !node->requiresGradient) {
-        return;
-    }
-    if (!visited.insert(node).second) {
-        return;
-    }
-    for (const std::shared_ptr<GraphNode>& input : node->inputs) {
-        VisitNode(input.get(), visited, order);
-    }
-    order.push_back(node);
-}
-
 Result<Variable> MakeOperation(Tensor value,
                                std::vector<std::shared_ptr<GraphNode>> inputs,
                                BackwardFunction backward) {
@@ -112,6 +78,23 @@ Result<Variable> MakeOperation(Tensor value,
         node->backward = std::move(backward);
     }
     return AutodiffAccess::Make(std::move(node));
+}
+
+namespace {
+
+void VisitNode(GraphNode* node,
+               std::unordered_set<GraphNode*>& visited,
+               std::vector<GraphNode*>& order) {
+    if (node == nullptr || !node->requiresGradient) {
+        return;
+    }
+    if (!visited.insert(node).second) {
+        return;
+    }
+    for (const std::shared_ptr<GraphNode>& input : node->inputs) {
+        VisitNode(input.get(), visited, order);
+    }
+    order.push_back(node);
 }
 
 Status MatrixMultiplyBackwardDispatch(const Tensor& outputGradient,
@@ -429,6 +412,16 @@ Result<Variable> CreateParameter(Tensor value) {
     return AutodiffAccess::Make(std::move(node));
 }
 
+Result<Variable> BindParameter(Tensor& value) {
+    if (!IsFloatingDataType(value.Type())) {
+        return Result<Variable>::Failure(Status::Failure(
+            ErrorCode::NotSupported,
+            "Bound parameters require a Float32 or Float64 tensor"));
+    }
+    auto node = std::make_shared<GraphNode>(&value, true);
+    return AutodiffAccess::Make(std::move(node));
+}
+
 Result<Variable> CreateConstant(Tensor value) {
     if (!IsFloatingDataType(value.Type())) {
         return Result<Variable>::Failure(Status::Failure(
@@ -440,11 +433,11 @@ Result<Variable> CreateConstant(Tensor value) {
 }
 
 const Tensor& Variable::Value() const noexcept {
-    return mNode->value;
+    return mNode->Value();
 }
 
 Tensor& Variable::MutableValue() noexcept {
-    return mNode->value;
+    return mNode->MutableValue();
 }
 
 bool Variable::RequiresGradient() const noexcept {
@@ -469,13 +462,20 @@ Tensor* Variable::MutableGradient() noexcept {
     return &(*mNode->gradient);
 }
 
+Tensor* Variable::MutableGradient() const noexcept {
+    if (!mNode->gradient.has_value()) {
+        return nullptr;
+    }
+    return &(*mNode->gradient);
+}
+
 Status Variable::AccumulateGradient(const Tensor& gradient) {
     if (!mNode->requiresGradient) {
         return Status::Failure(ErrorCode::InvalidArgument,
                                "Variable does not require gradients");
     }
-    if (gradient.Type() != mNode->value.Type() ||
-        !(gradient.Shape() == mNode->value.Shape())) {
+    if (gradient.Type() != mNode->Value().Type() ||
+        !(gradient.Shape() == mNode->Value().Shape())) {
         return Status::Failure(
             ErrorCode::InvalidArgument,
             "Gradient type and shape must match the variable value");
@@ -493,7 +493,7 @@ Status Variable::Backward() const {
         return Status::Failure(ErrorCode::InvalidArgument,
                                "Output variable does not require gradients");
     }
-    if (!outputNode->value.Shape().IsScalar()) {
+    if (!outputNode->Value().Shape().IsScalar()) {
         return Status::Failure(ErrorCode::InvalidArgument,
                                "Backward requires a scalar output");
     }
@@ -503,7 +503,7 @@ Status Variable::Backward() const {
     VisitNode(outputNode, visited, order);
 
     Result<Tensor> seedResult =
-        Tensor::Zeros(outputNode->value.Type(), outputNode->value.Shape());
+        Tensor::Zeros(outputNode->Value().Type(), outputNode->Value().Shape());
     if (!seedResult) {
         return seedResult.Error();
     }
@@ -544,7 +544,7 @@ Status Variable::Backward() const {
 Result<Variable> Add(const Variable& left, const Variable& right) {
     GraphNode* leftNode = AutodiffAccess::Node(left);
     GraphNode* rightNode = AutodiffAccess::Node(right);
-    NumericalResult valueResult = alaitake::Add(leftNode->value, rightNode->value);
+    NumericalResult valueResult = alaitake::Add(leftNode->Value(), rightNode->Value());
     if (!valueResult) {
         return Result<Variable>::Failure(valueResult.Error());
     }
@@ -577,7 +577,7 @@ Result<Variable> Multiply(const Variable& left, const Variable& right) {
     GraphNode* leftNode = AutodiffAccess::Node(left);
     GraphNode* rightNode = AutodiffAccess::Node(right);
     NumericalResult valueResult =
-        alaitake::Multiply(leftNode->value, rightNode->value);
+        alaitake::Multiply(leftNode->Value(), rightNode->Value());
     if (!valueResult) {
         return Result<Variable>::Failure(valueResult.Error());
     }
@@ -589,7 +589,7 @@ Result<Variable> Multiply(const Variable& left, const Variable& right) {
                                   GradientMap& gradients) -> Status {
         if (leftShared->requiresGradient) {
             NumericalResult leftGrad =
-                alaitake::Multiply(gradient, rightShared->value);
+                alaitake::Multiply(gradient, rightShared->Value());
             if (!leftGrad) {
                 return leftGrad.Error();
             }
@@ -601,7 +601,7 @@ Result<Variable> Multiply(const Variable& left, const Variable& right) {
         }
         if (rightShared->requiresGradient) {
             NumericalResult rightGrad =
-                alaitake::Multiply(gradient, leftShared->value);
+                alaitake::Multiply(gradient, leftShared->Value());
             if (!rightGrad) {
                 return rightGrad.Error();
             }
@@ -617,7 +617,7 @@ Result<Variable> Multiply(const Variable& left, const Variable& right) {
 
 Result<Variable> Scale(const Variable& input, double factor) {
     GraphNode* inputNode = AutodiffAccess::Node(input);
-    NumericalResult valueResult = alaitake::Scale(inputNode->value, factor);
+    NumericalResult valueResult = alaitake::Scale(inputNode->Value(), factor);
     if (!valueResult) {
         return Result<Variable>::Failure(valueResult.Error());
     }
@@ -642,7 +642,7 @@ Result<Variable> MatrixMultiply(const Variable& left, const Variable& right) {
     GraphNode* leftNode = AutodiffAccess::Node(left);
     GraphNode* rightNode = AutodiffAccess::Node(right);
     NumericalResult valueResult =
-        alaitake::MatrixMultiply(leftNode->value, rightNode->value);
+        alaitake::MatrixMultiply(leftNode->Value(), rightNode->Value());
     if (!valueResult) {
         return Result<Variable>::Failure(valueResult.Error());
     }
@@ -653,7 +653,7 @@ Result<Variable> MatrixMultiply(const Variable& left, const Variable& right) {
         [leftShared, rightShared](const Tensor& gradient,
                                   GradientMap& gradients) -> Status {
         return MatrixMultiplyBackwardDispatch(
-            gradient, leftShared->value, rightShared->value, leftShared.get(),
+            gradient, leftShared->Value(), rightShared->Value(), leftShared.get(),
             rightShared.get(), gradients);
     };
 
@@ -664,7 +664,7 @@ Result<Variable> MatrixMultiply(const Variable& left, const Variable& right) {
 Result<Variable> Dot(const Variable& left, const Variable& right) {
     GraphNode* leftNode = AutodiffAccess::Node(left);
     GraphNode* rightNode = AutodiffAccess::Node(right);
-    NumericalResult valueResult = alaitake::Dot(leftNode->value, rightNode->value);
+    NumericalResult valueResult = alaitake::Dot(leftNode->Value(), rightNode->Value());
     if (!valueResult) {
         return Result<Variable>::Failure(valueResult.Error());
     }
@@ -674,8 +674,8 @@ Result<Variable> Dot(const Variable& left, const Variable& right) {
     BackwardFunction backward =
         [leftShared, rightShared](const Tensor& gradient,
                                   GradientMap& gradients) -> Status {
-        return DotBackwardDispatch(gradient, leftShared->value,
-                                   rightShared->value, leftShared.get(),
+        return DotBackwardDispatch(gradient, leftShared->Value(),
+                                   rightShared->Value(), leftShared.get(),
                                    rightShared.get(), gradients);
     };
 
@@ -685,7 +685,7 @@ Result<Variable> Dot(const Variable& left, const Variable& right) {
 
 Result<Variable> Sum(const Variable& input) {
     GraphNode* inputNode = AutodiffAccess::Node(input);
-    Result<Tensor> valueResult = SumValue(inputNode->value);
+    Result<Tensor> valueResult = SumValue(inputNode->Value());
     if (!valueResult) {
         return Result<Variable>::Failure(valueResult.Error());
     }
@@ -693,7 +693,7 @@ Result<Variable> Sum(const Variable& input) {
     std::shared_ptr<GraphNode> inputShared = AutodiffAccess::SharedNode(input);
     BackwardFunction backward =
         [inputShared](const Tensor& gradient, GradientMap& gradients) -> Status {
-        return SumBackwardDispatch(gradient, inputShared->value,
+        return SumBackwardDispatch(gradient, inputShared->Value(),
                                    inputShared.get(), gradients);
     };
 
@@ -703,7 +703,7 @@ Result<Variable> Sum(const Variable& input) {
 
 Result<Variable> Relu(const Variable& input) {
     GraphNode* inputNode = AutodiffAccess::Node(input);
-    Result<Tensor> valueResult = ReluValue(inputNode->value);
+    Result<Tensor> valueResult = ReluValue(inputNode->Value());
     if (!valueResult) {
         return Result<Variable>::Failure(valueResult.Error());
     }
@@ -711,7 +711,7 @@ Result<Variable> Relu(const Variable& input) {
     std::shared_ptr<GraphNode> inputShared = AutodiffAccess::SharedNode(input);
     BackwardFunction backward =
         [inputShared](const Tensor& gradient, GradientMap& gradients) -> Status {
-        return ReluBackwardDispatch(gradient, inputShared->value,
+        return ReluBackwardDispatch(gradient, inputShared->Value(),
                                     inputShared.get(), gradients);
     };
 

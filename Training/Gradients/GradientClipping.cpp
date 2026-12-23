@@ -28,7 +28,7 @@ void ScaleTensorInPlace(Tensor& tensor, double scale) {
 }  // namespace
 
 Result<GradientClipInfo> ClipGradientsByGlobalNorm(
-    std::vector<Variable>& parameters, double maxNorm) {
+    const std::vector<Variable>& parameters, double maxNorm) {
     if (!std::isfinite(maxNorm) || !(maxNorm > 0.0)) {
         return Result<GradientClipInfo>::Failure(Status::Failure(
             ErrorCode::InvalidArgument,
@@ -67,7 +67,7 @@ Result<GradientClipInfo> ClipGradientsByGlobalNorm(
 
     info.scale = maxNorm / info.totalNorm;
     info.clipped = true;
-    for (Variable& parameter : parameters) {
+    for (const Variable& parameter : parameters) {
         Tensor* gradient = parameter.MutableGradient();
         if (gradient == nullptr) {
             continue;

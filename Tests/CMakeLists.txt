@@ -11,6 +11,7 @@ target_link_libraries(AlaitakeCoreTests PRIVATE AlaitakeCore AlaitakeBuildOption
 add_test(NAME CoreTests COMMAND AlaitakeCoreTests)
 
 add_executable(AlaitakeTrainingTests
+  Training/TrainingPipelineTests.cpp
   Training/TrainingTests.cpp
   TestHarness.cpp
   TestHarness.h

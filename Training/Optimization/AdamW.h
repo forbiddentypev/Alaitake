@@ -16,6 +16,18 @@ struct AdamWConfig {
     double weightDecay = 0.01;
 };
 
+// Validates AdamW hyperparameters without allocating optimizer state.
+Status ValidateAdamWConfig(const AdamWConfig& config);
+
+// Serializable optimizer state used for checkpoint save and restore.
+struct AdamWState {
+    AdamWConfig config;
+    std::size_t stepCount = 0;
+    std::vector<Tensor> firstMoments;
+    std::vector<Tensor> secondMoments;
+    std::vector<std::size_t> parameterStepCounts;
+};
+
 class AdamWOptimizer {
 public:
     static Result<AdamWOptimizer> Create(std::vector<Variable> parameters,
@@ -30,6 +42,8 @@ public:
     Status SetLearningRate(double learningRate);
     Status Step();
     void ZeroGradients();
+    AdamWState State() const;
+    Status RestoreState(const AdamWState& state);
 
     const AdamWConfig& Config() const noexcept;
     std::size_t StepCount() const noexcept;

@@ -5,7 +5,7 @@ implemented in C++.
 
 ## Status
 
-**Stage 05 — Core Model Architecture.**
+**Stage 06 — Model Training Pipeline.**
 
 The repository currently provides a buildable C++20/CMake baseline with:
 
@@ -14,10 +14,10 @@ The repository currently provides a buildable C++20/CMake baseline with:
 - A CPU numerical foundation: typed tensors with owned contiguous storage,
   shape/stride/indexing validation, matrix/vector operations, and numerically
   stable `LogSumExp` and softmax.
-- A training foundation: eager reverse-mode computational graph, gradient
-  accumulation and zeroing, finite-difference gradient checks, AdamW with
-  decoupled weight decay, global-norm gradient clipping, and a warmup/cosine
-  learning-rate scheduler.
+- A training foundation: eager reverse-mode computational graph, model-oriented
+  differentiable operations, gradient accumulation and zeroing, finite-difference
+  gradient checks, AdamW with decoupled weight decay and serializable state,
+  global-norm gradient clipping, and a warmup/cosine learning-rate scheduler.
 - A tokenization foundation: byte-level BPE vocabulary and tokenizer with
   stable special tokens, deterministic training, serialization/loading, and the
   native `TokenizerTool` training/inspection utility.
@@ -26,10 +26,14 @@ The repository currently provides a buildable C++20/CMake baseline with:
   causal multi-head self-attention, ReLU/GELU feed-forward networks, residual
   pre-normalization blocks, output projection, logits, and optional softmax
   probabilities.
+- A complete training pipeline: validated dataset preprocessing with required
+  provenance/license/quality policies, tokenization-aware train/validation
+  splitting and windowing, deterministic shuffled batching, cross-entropy loss
+  over the actual model parameters, metrics logging, versioned checksummed
+  checkpoints, and exact training resumption.
 - A diagnostic `Sandbox` executable.
 - Automated tests registered with CTest.
 
-The full Training pipeline (data loading, batching, loss, checkpointing),
 Runtime, API, CLI, SDK, Audio, and Evaluation subsystems are not implemented yet.
 See `Documentation/Development/Stages.md` for the roadmap.
 
@@ -54,6 +58,7 @@ dependency policy.
 - `Documentation/Decisions/0002-Automatic-Differentiation-and-Optimization.md` — training foundation decision
 - `Documentation/Decisions/0003-Tokenization-and-Vocabulary.md` — tokenization foundation decision
 - `Documentation/Decisions/0004-Model-Architecture.md` — core model architecture decision
+- `Documentation/Decisions/0005-Training-Pipeline.md` — training pipeline decision
 - `AGENTS.md` — development instructions
 
 ## License

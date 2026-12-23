@@ -107,6 +107,26 @@ These components use the Core floating-point tensor operations and add no
 third-party dependencies. Design details are recorded in
 `Documentation/Decisions/0002-Automatic-Differentiation-and-Optimization.md`.
 
+## Training Pipeline
+
+The Stage 06 training pipeline is implemented in `Training/` and links against
+`AlaitakeModel` so training updates the actual model-owned parameters:
+
+- `Training/DataPipeline/` provides `TextDataset` preprocessing, provenance and
+  quality validation, file loading, tokenizer integration, deterministic
+  train/validation splits, sequence windows, and reproducible epoch shuffling
+  and batching.
+- `Training/Pretraining/` provides the model-bound `DifferentiableModel`,
+  next-token `CrossEntropyLoss`, and `Trainer` orchestration.
+- `Training/Validation/` records and formats training metrics.
+- `Training/Checkpoints/` provides versioned, checksummed, atomic checkpoints
+  containing model configuration, parameters, AdamW state, and global step.
+
+Raw corpora and checkpoint artifacts are intentionally not stored in Git.
+Automated tests use small self-authored fixtures; Stage 07 will introduce a
+documented corpus. Design details are recorded in
+`Documentation/Decisions/0005-Training-Pipeline.md`.
+
 ## Tokenization and Vocabulary
 
 The byte-level BPE tokenization foundation is implemented in

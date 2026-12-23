@@ -5,7 +5,6 @@
 #include <utility>
 
 namespace alaitake {
-namespace {
 
 Status ValidateAdamWConfig(const AdamWConfig& config) {
     if (!std::isfinite(config.learningRate) || !(config.learningRate > 0.0)) {
@@ -30,6 +29,8 @@ Status ValidateAdamWConfig(const AdamWConfig& config) {
     }
     return Status::Ok();
 }
+
+namespace {
 
 template <typename T>
 Status ApplyStep(Tensor& parameter,
@@ -224,6 +225,89 @@ void AdamWOptimizer::ZeroGradients() {
     for (ParameterState& state : mStates) {
         state.Parameter.ZeroGradient();
     }
+}
+
+AdamWState AdamWOptimizer::State() const {
+    AdamWState state;
+    state.config = mConfig;
+    state.stepCount = mStepCount;
+    state.firstMoments.reserve(mStates.size());
+    state.secondMoments.reserve(mStates.size());
+    state.parameterStepCounts.reserve(mStates.size());
+    for (const ParameterState& parameterState : mStates) {
+        state.firstMoments.push_back(parameterState.FirstMoment);
+        state.secondMoments.push_back(parameterState.SecondMoment);
+        state.parameterStepCounts.push_back(parameterState.StepCount);
+    }
+    return state;
+}
+
+Status AdamWOptimizer::RestoreState(const AdamWState& state) {
+    const Status configStatus = ValidateAdamWConfig(state.config);
+    if (!configStatus) {
+        return configStatus;
+    }
+    if (state.firstMoments.size() != mStates.size() ||
+        state.secondMoments.size() != mStates.size() ||
+        state.parameterStepCounts.size() != mStates.size()) {
+        return Status::Failure(
+            ErrorCode::InvalidArgument,
+            "AdamW state does not match the optimizer parameter count");
+    }
+
+    for (std::size_t index = 0; index < mStates.size(); ++index) {
+        const Tensor& parameterValue = mStates[index].Parameter.Value();
+        const Tensor& firstMoment = state.firstMoments[index];
+        const Tensor& secondMoment = state.secondMoments[index];
+        if (firstMoment.Type() != parameterValue.Type() ||
+            secondMoment.Type() != parameterValue.Type() ||
+            !(firstMoment.Shape() == parameterValue.Shape()) ||
+            !(secondMoment.Shape() == parameterValue.Shape())) {
+            return Status::Failure(
+                ErrorCode::InvalidArgument,
+                "AdamW state tensor type and shape must match parameters");
+        }
+        if (!IsFloatingDataType(firstMoment.Type())) {
+            return Status::Failure(
+                ErrorCode::NotSupported,
+                "AdamW state requires Float32 or Float64 tensors");
+        }
+        const std::size_t count = firstMoment.NumElements();
+        if (firstMoment.IsTyped<float>()) {
+            const float* firstData = firstMoment.Data<float>();
+            const float* secondData = secondMoment.Data<float>();
+            for (std::size_t element = 0; element < count; ++element) {
+                if (!std::isfinite(firstData[element]) ||
+                    !std::isfinite(secondData[element]) ||
+                    secondData[element] < 0.0F) {
+                    return Status::Failure(
+                        ErrorCode::InvalidArgument,
+                        "AdamW moment tensors must be finite and non-negative");
+                }
+            }
+        } else {
+            const double* firstData = firstMoment.Data<double>();
+            const double* secondData = secondMoment.Data<double>();
+            for (std::size_t element = 0; element < count; ++element) {
+                if (!std::isfinite(firstData[element]) ||
+                    !std::isfinite(secondData[element]) ||
+                    secondData[element] < 0.0) {
+                    return Status::Failure(
+                        ErrorCode::InvalidArgument,
+                        "AdamW moment tensors must be finite and non-negative");
+                }
+            }
+        }
+    }
+
+    mConfig = state.config;
+    mStepCount = state.stepCount;
+    for (std::size_t index = 0; index < mStates.size(); ++index) {
+        mStates[index].FirstMoment = state.firstMoments[index];
+        mStates[index].SecondMoment = state.secondMoments[index];
+        mStates[index].StepCount = state.parameterStepCounts[index];
+    }
+    return Status::Ok();
 }
 
 const AdamWConfig& AdamWOptimizer::Config() const noexcept {
