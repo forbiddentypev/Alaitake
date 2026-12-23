@@ -58,7 +58,8 @@ The Sandbox executable is produced at `build/bin/Sandbox`.
 ctest --test-dir build --output-on-failure
 ```
 
-Tests can also be run directly, for example `./build/bin/AlaitakeCoreTests`.
+Tests can also be run directly, for example `./build/bin/AlaitakeCoreTests` or
+`./build/bin/AlaitakeTrainingTests`.
 
 ## Platform Support
 
@@ -88,6 +89,21 @@ CPU reference implementations:
 No GPU or third-party numerical library is required. Optional hardware acceleration
 is evaluated in `Documentation/Decisions/0001-Numerical-Computing-Foundation.md` and
 must remain non-mandatory.
+
+## Automatic Differentiation and Optimization
+
+The current training foundation is implemented in `Training/` as portable CPU
+component libraries:
+
+- `Training/Gradients/` provides the eager reverse-mode computational graph,
+  central finite-difference gradient validation, and global-norm gradient
+  clipping.
+- `Training/Optimization/` provides AdamW with decoupled weight decay and a
+  linear-warmup/cosine-decay learning-rate scheduler.
+
+These components use the Core floating-point tensor operations and add no
+third-party dependencies. Design details are recorded in
+`Documentation/Decisions/0002-Automatic-Differentiation-and-Optimization.md`.
 
 ## Dependency Policy
 

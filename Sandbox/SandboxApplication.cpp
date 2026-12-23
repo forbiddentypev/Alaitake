@@ -22,8 +22,8 @@ int SandboxApplication::Run() {
         return 1;
     }
 
-    mLogger.Info("Core and numerical foundation: ready");
-    mLogger.Info("Model, Training, Runtime, API, CLI, and SDK subsystems are not implemented yet.");
+    mLogger.Info("Core, numerical foundation, and training primitives: ready");
+    mLogger.Info("Model, full training pipeline, Runtime, API, CLI, and SDK subsystems are not implemented yet.");
     return 0;
 }
 

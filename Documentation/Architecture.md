@@ -183,7 +183,17 @@ Alaitake/
 │   ├── DataPipeline/
 │   ├── Pretraining/
 │   ├── Optimization/
+│   │   ├── AdamW.h
+│   │   ├── AdamW.cpp
+│   │   ├── LearningRateScheduler.h
+│   │   └── LearningRateScheduler.cpp
 │   ├── Gradients/
+│   │   ├── ComputationalGraph.h
+│   │   ├── ComputationalGraph.cpp
+│   │   ├── GradientCheck.h
+│   │   ├── GradientCheck.cpp
+│   │   ├── GradientClipping.h
+│   │   └── GradientClipping.cpp
 │   ├── Distributed/
 │   ├── Validation/
 │   └── Checkpoints/
@@ -629,6 +639,12 @@ Implements the complete training process for independently developing Alaitake.
 
 Training must operate on the actual model parameters and use the same model definition used by inference.
 
+The Stage 03 foundation implements the `Gradients/` and `Optimization/` components
+over Core numerical tensors. `AlaitakeTraining` depends on `AlaitakeCore` (and
+remains aligned with the eventual `Model` parameter boundary) until the Model and
+full Training pipeline are implemented. Design details are recorded in
+`Documentation/Decisions/0002-Automatic-Differentiation-and-Optimization.md`.
+
 ### DataPipeline
 
 Responsible for:
@@ -663,6 +679,10 @@ Responsible for:
 - Optimization configuration.
 - Parameter updates.
 
+The current implementation provides AdamW with decoupled weight decay and
+per-parameter bias-correction step tracking, plus a linear-warmup/cosine-decay
+learning-rate scheduler.
+
 ### Gradients
 
 Responsible for:
@@ -674,6 +694,12 @@ Responsible for:
 - Backpropagation support.
 
 The implementation must support correct gradient computation through the model's numerical operations.
+
+The current implementation provides an eager reverse-mode computational graph over
+the Core floating-point tensor operations (`Add`, `Subtract`, `Multiply`, `Scale`,
+`MatrixMultiply`, `Dot`, `Sum`, and `Relu`), persistent gradient accumulation with
+explicit zeroing, global-norm gradient clipping, and central finite-difference
+gradient validation.
 
 ### Distributed
 
@@ -1270,6 +1296,9 @@ In particular:
 - API communicates through Runtime.
 - Runtime executes Model.
 - Training operates on Model and its parameters.
+  During Stage 03, differentiation and optimization operate on Core numerical
+  tensors; Training consumes Model parameters once the Model subsystem provides
+  them.
 - Evaluation uses the appropriate public model, runtime, or API interfaces.
 - Audio capabilities are exposed through future API extensions.
 - Sandbox integrates components for development and testing.

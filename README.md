@@ -5,7 +5,7 @@ implemented in C++.
 
 ## Status
 
-**Stage 02 — Numerical Computing Foundation.**
+**Stage 03 — Automatic Differentiation and Optimization.**
 
 The repository currently provides a buildable C++20/CMake baseline with:
 
@@ -14,11 +14,16 @@ The repository currently provides a buildable C++20/CMake baseline with:
 - A CPU numerical foundation: typed tensors with owned contiguous storage,
   shape/stride/indexing validation, matrix/vector operations, and numerically
   stable `LogSumExp` and softmax.
+- A training foundation: eager reverse-mode computational graph, gradient
+  accumulation and zeroing, finite-difference gradient checks, AdamW with
+  decoupled weight decay, global-norm gradient clipping, and a warmup/cosine
+  learning-rate scheduler.
 - A diagnostic `Sandbox` executable.
 - Automated tests registered with CTest.
 
-The Model, Training, Runtime, API, CLI, SDK, Audio, and Evaluation subsystems are
-not implemented yet. See `Documentation/Development/Stages.md` for the roadmap.
+The Model, full Training pipeline, Runtime, API, CLI, SDK, Audio, and Evaluation
+subsystems are not implemented yet. See `Documentation/Development/Stages.md` for
+the roadmap.
 
 ## Build and Run
 
@@ -38,6 +43,7 @@ dependency policy.
 - `Documentation/Development/Stages.md` — development stages
 - `Documentation/Development/Build.md` — build and development procedures
 - `Documentation/Decisions/0001-Numerical-Computing-Foundation.md` — numerical foundation decision
+- `Documentation/Decisions/0002-Automatic-Differentiation-and-Optimization.md` — training foundation decision
 - `AGENTS.md` — development instructions
 
 ## License
